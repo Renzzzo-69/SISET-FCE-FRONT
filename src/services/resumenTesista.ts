@@ -207,17 +207,21 @@ export async function cargarResumenTesista(
     .filter((item) => !item.accion_realizada.includes('resolucion'))
     .map((item) => ({
       id: `historial-${item.id_historial}`,
-      titulo: item.accion_realizada
+      titulo: item.accion_realizada.startsWith('cambio_titulo_ejecutado:')
+        ? 'Cambio de título del proyecto ejecutado'
+        : item.accion_realizada
         .replaceAll('_', ' ')
         .replace(/:\d+$/, '')
         .replace(/^./, (letra) => letra.toUpperCase()),
-      texto: `${item.etapa_nueva?.nombre ?? 'Expediente'} · ${item.estado_nuevo?.nombre ?? 'Estado actualizado'}`,
+      texto: item.accion_realizada.startsWith('cambio_titulo_ejecutado:')
+        ? 'Decanatura ejecutó el cambio de título. Presente el proyecto actualizado para iniciar nuevamente las revisiones de los jurados.'
+        : `${item.etapa_nueva?.nombre ?? 'Expediente'} · ${item.estado_nuevo?.nombre ?? 'Estado actualizado'}`,
       fecha: item.fecha_cambio,
       categoria: 'Sistema',
       etiqueta: 'Trámite',
       tono: 'system',
       icono: 'history',
-      destino: { name: 'expedientes-detalle', params: { id }, hash: '#historial' },
+      destino: { name: 'expedientes-detalle', params: { id }, hash: item.accion_realizada.startsWith('cambio_titulo_ejecutado:') ? '#cambios-titulo' : '#historial' },
       leida: false,
     }))
   for (const item of observacionesUdi)

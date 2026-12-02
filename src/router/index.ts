@@ -24,6 +24,7 @@ const UdiLineasView = () => import('@/views/UdiLineasView.vue')
 const UdiRequisitosView = () => import('@/views/UdiRequisitosView.vue')
 const UdiAlumnosView = () => import('@/views/UdiAlumnosView.vue')
 const UdiDocentesView = () => import('@/views/UdiDocentesView.vue')
+const UdiDashboardView = () => import('@/views/UdiDashboardView.vue')
 const DecanaturaView = () => import('@/views/DecanaturaView.vue')
 const DecanaturaLayout = () => import('@/layouts/DecanaturaLayout.vue')
 const AsignacionJurados = () => import('@/views/decanatura/AsignacionJurados.vue')
@@ -73,6 +74,10 @@ const router = createRouter({
       component: AuthenticatedLayout,
       meta: { requiereAutenticacion: true },
       children: [
+        {
+          path: 'udi/dashboard', name: 'udi-dashboard', component: UdiDashboardView,
+          meta: { roles: ['udi', 'administrador'] },
+        },
         {
           path: 'udi/mantenimiento/requisitos', name: 'udi-requisitos', component: UdiRequisitosView,
           meta: { roles: ['udi', 'administrador'] },

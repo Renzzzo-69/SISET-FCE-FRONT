@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .notification-bell { position: relative; }
 .bell-count { position: absolute; top: 0; right: -5px; min-width: 19px; padding: 1px 4px; border: 2px solid white; border-radius: 20px; background: #b42332; color: white; font-size: 10px; line-height: 15px; font-weight: 700; text-align: center; }
-.siset-shell { display: flex; height: 100dvh; overflow: hidden; background: #f3f4f8; color: #191c20; font-family: var(--siset-font-body); }
+.siset-shell { position: relative; display: flex; height: 100dvh; overflow: hidden; background: #f3f4f8; color: #191c20; font-family: var(--siset-font-body); }
 .siset-sidebar { display: flex; flex-direction: column; flex-shrink: 0; width: 260px; min-height: 0; background: #263968; color: #e1e7f5; }
 .faculty-brand { display: flex; flex-direction: column; align-items: center; padding: 24px 14px 21px; border-bottom: 1px solid #ffffff12; text-decoration: none; text-align: center; }
 .faculty-logo { display: grid; place-items: center; width: 132px; height: 132px; margin-bottom: 14px; padding: 8px; background: white; border: 1px solid #e7ebf3; border-radius: 18px; }
@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
 .sidebar-session button:hover:not(:disabled) { background: #ffffff0d; }
 .sidebar-session button:focus-visible, .faculty-brand:focus-visible { outline: 2px solid #8ee4ce; outline-offset: -3px; }
 .sidebar-session .material-symbols-outlined { font-size: 20px; }
-.siset-workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.siset-workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .siset-header { display: flex; flex-shrink: 0; align-items: center; gap: 24px; min-height: 76px; padding: 12px 32px; border-bottom: 1px solid #e2e5ed; background: white; }
 .module-heading { display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; }
 .module-heading > span { color: #7b8498; font-size: 9px; font-weight: 650; letter-spacing: 1.5px; }
@@ -158,7 +158,7 @@ onBeforeUnmount(() => {
 .account-email { max-width: 240px; overflow: hidden; color: #374156; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .account-details a { width: fit-content; text-decoration: none; }
 .account-details a:hover { text-decoration: underline; }
-.siset-content { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 32px; }
+.siset-content { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 32px; }
 .siset-content.docente-content { padding: 0; }
 .siset-footer { display: flex; flex-shrink: 0; align-items: center; gap: 12px; padding: 12px 32px; border-top: 1px solid #e2e5ed; color: #727b8c; font-size: 9px; }
 .siset-footer strong { color: #3b4f7b; font-size: 9px; }

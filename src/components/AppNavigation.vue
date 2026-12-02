@@ -28,6 +28,7 @@ const menus: Record<RolNavegacion, Grupo[]> = {
   ],
   udi: [
     { etiqueta: 'Principal', icono: 'dashboard', ruta: 'dashboard' },
+    { etiqueta: 'Dashboard y reportes', icono: 'monitoring', ruta: 'udi-dashboard' },
     { etiqueta: 'Bandeja de Archivos', icono: 'folder_open', activo: ['udi-expediente'], hijos: [
       { etiqueta: 'Por revisar', ruta: 'udi-expedientes-por-revisar', activo: ['udi-revision'] },
       { etiqueta: 'Revisados', ruta: 'udi-expedientes-revisados' },

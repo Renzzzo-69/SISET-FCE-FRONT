@@ -5,6 +5,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import api, { descargarDocumentoPrivado } from '@/services/api'
 import PlazosExpediente from '@/components/PlazosExpediente.vue'
 import HistorialCambios from '@/components/HistorialCambios.vue'
+import CambiosTituloProyecto from '@/components/CambiosTituloProyecto.vue'
 import { documentosSubsanadosUdi, progresoRevisionUdi } from '@/utils/udiExpedientes'
 import type {
   ExpedienteDetalle,
@@ -481,6 +482,7 @@ watch(() => route.params.id, cargar)
             </template>
             <template v-else>
               <HistorialCambios :expediente="id" />
+              <CambiosTituloProyecto :expediente="id" />
               <h2>Historial de movimientos</h2>
               <ol class="history">
                 <li v-for="evento in historial" :key="evento.id_historial">

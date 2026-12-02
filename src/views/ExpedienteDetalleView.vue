@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
 import { useRoute, useRouter } from 'vue-router'
 
 import api, { descargarDocumentoPrivado } from '@/services/api'
+import CambiosTituloProyecto from '@/components/CambiosTituloProyecto.vue'
 import { useAuthStore } from '@/stores/auth'
 import type {
   CatalogosInformeTesis,
@@ -84,6 +85,14 @@ const siguienteVersionInforme = computed(() =>
       .map((informe) => informe.version) ?? []),
   ) + 1,
 )
+const tituloRegistrado = computed(() => {
+  const informes = [...(detalle.value?.informes ?? [])].sort((a, b) => b.version - a.version)
+  return (informes.find((informe) => informe.es_tesis === tipoInforme.value)
+    ?? informes.find((informe) => informe.es_tesis === 0))?.titulo ?? ''
+})
+watch(tituloRegistrado, (titulo) => {
+  if (titulo) formularioInforme.value.titulo = titulo
+})
 const docentesCoasesor = computed(
   () =>
     catalogosInforme.value?.docentes.filter((docente) => docente.id_docente !== formularioInforme.value.id_asesor) ?? [],
@@ -301,6 +310,8 @@ function restablecerFormularioInforme() {
 async function abrirFormularioInforme() {
   if (!puedeRegistrarInforme.value) return
 
+  if (tituloRegistrado.value) formularioInforme.value.titulo = tituloRegistrado.value
+
   exitoInforme.value = ''
   mostrandoFormularioInforme.value = true
 
@@ -514,7 +525,7 @@ onMounted(async () => {
     await abrirFormularioInforme()
   }
   await nextTick()
-  if (['#informes', '#observaciones', '#historial'].includes(route.hash)) {
+  if (['#informes', '#observaciones', '#historial', '#cambios-titulo'].includes(route.hash)) {
     document.getElementById(route.hash.slice(1))?.scrollIntoView({ block: 'start' })
   }
 })
@@ -659,7 +670,8 @@ onMounted(async () => {
             </label>
             <label>
               Título
-              <input v-model="formularioInforme.titulo" type="text" :disabled="enviandoInforme || enviandoTesisFinal" required>
+              <input v-model="formularioInforme.titulo" type="text" :readonly="Boolean(tituloRegistrado)" :disabled="enviandoInforme || enviandoTesisFinal" required>
+              <small v-if="tituloRegistrado">Se conserva el título registrado. Su cambio requiere una resolución durante la fase de proyecto.</small>
             </label>
             <label>
               Resumen
@@ -722,6 +734,7 @@ onMounted(async () => {
       </section>
 
       <section id="historial" class="card section">
+        <CambiosTituloProyecto v-if="esTesistaPropietario || auth.tieneRol('udi')" :expediente="idExpediente" @actualizado="cargarDetalle" />
         <h2>Historial</h2>
         <ol v-if="historialOrdenado.length" class="timeline">
           <li v-for="evento in historialOrdenado" :key="evento.id_historial">

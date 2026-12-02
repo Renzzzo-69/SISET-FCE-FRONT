@@ -161,6 +161,16 @@ assert.equal(resumen.pendientes, 1)
 assert.equal(resumen.avisos[0].titulo, 'Resolución RES REAL')
 assert.equal(resumen.avisos.find(a => a.id === 'historial-1').leida, true, 'Respeta las lecturas guardadas')
 assert.equal(new Set(resumen.avisos.map((item) => item.id)).size, resumen.avisos.length)
+detalle.historial.push({
+  id_historial: 90,
+  accion_realizada: 'cambio_titulo_ejecutado:4',
+  fecha_cambio: '2026-12-02',
+})
+const avisoTitulo = (await servicio.cargarResumenTesista(10)).avisos.find(item => item.id === 'historial-90')
+assert.equal(avisoTitulo.titulo, 'Cambio de título del proyecto ejecutado')
+assert.match(avisoTitulo.texto, /Presente el proyecto actualizado/)
+assert.equal(avisoTitulo.destino.hash, '#cambios-titulo')
+detalle.historial.pop()
 assert.equal(servicio.pasoTesista('revision_requisitos_documentarios', 'en_revision'), 2)
 assert.equal(servicio.pasoTesista('revision_requisitos_documentarios', 'conforme'), 3)
 assert.equal(servicio.pasoTesista('revision_jurados_proyecto', 'en_revision'), 5)
