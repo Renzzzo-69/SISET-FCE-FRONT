@@ -10,7 +10,10 @@ export interface CambioIntegrante {
   numero_resolucion: string
   fecha_emision: string
   fecha_ejecucion: string | null
+  fecha_archivo?: string | null
   saliente: string
   entrante: string
+  pendiente_archivo: boolean
+  puede_actualizar_archivo: boolean
   archivo: { ruta: string; formato: 'pdf' }
 }

@@ -21,7 +21,8 @@ const api = {
   },
 }
 const props = { expediente: 7 }
-const vista = new Function('ref', 'watch', 'defineProps', 'api', `${source}\nreturn { cambios, error };`)(ref, (_, callback) => { cargar = callback }, () => props, api)
+let emisiones = 0
+const vista = new Function('ref', 'watch', 'defineProps', 'defineEmits', 'api', 'axios', `${source}\nreturn { cambios, error, presentar, seleccionarArchivo, enviando };`)(ref, (_, callback) => { cargar = callback }, () => props, () => () => { emisiones += 1 }, api, { isAxiosError: error => Boolean(error.response) })
 let limpiar
 let pendiente = cargar(7, undefined, (callback) => { limpiar = callback })
 resolver({ data: { data: [{ id: 1, fecha_ejecucion: null }, { id: 2, fecha_ejecucion: '2026-11-23' }] } })
@@ -42,6 +43,30 @@ rechazar = true
 await cargar(8, 8, () => {})
 assert.match(vista.error.value, /No se pudo cargar/)
 assert.deepEqual(vista.cambios.value, [])
+const cargas = []
+let fallaPost = false
+api.post = async (url, datos) => {
+  cargas.push({ url, datos })
+  if (fallaPost) throw { response: { data: { message: 'El cambio ya fue atendido.' } } }
+}
+const cambioAsesor = { id: 3, tipo: 'asesor', pendiente_archivo: true, puede_actualizar_archivo: true }
+await vista.presentar(cambioAsesor)
+assert.match(vista.error.value, /Seleccione un archivo/)
+vista.seleccionarArchivo({ target: { files: [new File(['pdf'], 'informe.pdf')] } })
+await vista.presentar({ ...cambioAsesor, tipo: 'jurado' })
+await vista.presentar({ ...cambioAsesor, puede_actualizar_archivo: false })
+assert.equal(cargas.length, 0, 'Ni jurados ni UDI deben habilitar una carga')
+fallaPost = true
+await vista.presentar(cambioAsesor)
+assert.equal(vista.error.value, 'El cambio ya fue atendido.')
+assert.equal(vista.enviando.value, false)
+fallaPost = false
+await vista.presentar(cambioAsesor)
+assert.equal(cargas.at(-1).url, '/cambios-integrantes/3/archivo')
+assert.deepEqual([...cargas.at(-1).datos.keys()], ['archivo_informe'])
+assert.equal(cambioAsesor.pendiente_archivo, false)
+assert.equal(cambioAsesor.puede_actualizar_archivo, false)
+assert.equal(emisiones, 1)
 const rutas = readFileSync(new URL('../src/router/index.ts', import.meta.url), 'utf8')
 assert.doesNotMatch(rutas, /secretaria-cambios|decanatura-cambios|CambiosIntegrantesView/)
 assert.equal(existsSync(new URL('../src/views/CambiosIntegrantesView.vue', import.meta.url)), false)

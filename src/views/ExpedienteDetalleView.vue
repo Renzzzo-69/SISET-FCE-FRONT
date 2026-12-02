@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import api, { descargarDocumentoPrivado } from '@/services/api'
 import CambiosTituloProyecto from '@/components/CambiosTituloProyecto.vue'
+import HistorialCambios from '@/components/HistorialCambios.vue'
 import { useAuthStore } from '@/stores/auth'
 import type {
   CatalogosInformeTesis,
@@ -85,13 +86,20 @@ const siguienteVersionInforme = computed(() =>
       .map((informe) => informe.version) ?? []),
   ) + 1,
 )
-const tituloRegistrado = computed(() => {
+const informeRegistrado = computed(() => {
   const informes = [...(detalle.value?.informes ?? [])].sort((a, b) => b.version - a.version)
   return (informes.find((informe) => informe.es_tesis === tipoInforme.value)
-    ?? informes.find((informe) => informe.es_tesis === 0))?.titulo ?? ''
+    ?? informes.find((informe) => informe.es_tesis === 0))
 })
-watch(tituloRegistrado, (titulo) => {
-  if (titulo) formularioInforme.value.titulo = titulo
+const tituloRegistrado = computed(() => informeRegistrado.value?.titulo ?? '')
+function conservarDatosRegistrados() {
+  if (!informeRegistrado.value) return
+  formularioInforme.value.titulo = informeRegistrado.value.titulo
+  formularioInforme.value.id_asesor = informeRegistrado.value.id_asesor ?? null
+  formularioInforme.value.id_coasesor = informeRegistrado.value.id_coasesor ?? null
+}
+watch(informeRegistrado, () => {
+  conservarDatosRegistrados()
 })
 const docentesCoasesor = computed(
   () =>
@@ -310,7 +318,7 @@ function restablecerFormularioInforme() {
 async function abrirFormularioInforme() {
   if (!puedeRegistrarInforme.value) return
 
-  if (tituloRegistrado.value) formularioInforme.value.titulo = tituloRegistrado.value
+  conservarDatosRegistrados()
 
   exitoInforme.value = ''
   mostrandoFormularioInforme.value = true
@@ -525,7 +533,7 @@ onMounted(async () => {
     await abrirFormularioInforme()
   }
   await nextTick()
-  if (['#informes', '#observaciones', '#historial', '#cambios-titulo'].includes(route.hash)) {
+  if (['#informes', '#observaciones', '#historial', '#cambios-titulo', '#cambios-integrantes'].includes(route.hash)) {
     document.getElementById(route.hash.slice(1))?.scrollIntoView({ block: 'start' })
   }
 })
@@ -649,7 +657,7 @@ onMounted(async () => {
               Asesor
               <select
                 v-model.number="formularioInforme.id_asesor"
-                :disabled="enviandoInforme || enviandoTesisFinal"
+                :disabled="enviandoInforme || enviandoTesisFinal || Boolean(informeRegistrado)"
                 required
                 @change="sincronizarCoasesor"
               >
@@ -661,7 +669,7 @@ onMounted(async () => {
             </label>
             <label>
               Coasesor (opcional)
-              <select v-model.number="formularioInforme.id_coasesor" :disabled="enviandoInforme || enviandoTesisFinal">
+              <select v-model.number="formularioInforme.id_coasesor" :disabled="enviandoInforme || enviandoTesisFinal || Boolean(informeRegistrado)">
                 <option :value="null">Sin coasesor</option>
                 <option v-for="docente in docentesCoasesor" :key="docente.id_docente" :value="docente.id_docente">
                   {{ nombreParticipante(docente) }}
@@ -735,6 +743,7 @@ onMounted(async () => {
 
       <section id="historial" class="card section">
         <CambiosTituloProyecto v-if="esTesistaPropietario || auth.tieneRol('udi')" :expediente="idExpediente" @actualizado="cargarDetalle" />
+        <HistorialCambios v-if="esTesistaPropietario || auth.tieneRol('udi')" :expediente="idExpediente" @actualizado="cargarDetalle" />
         <h2>Historial</h2>
         <ol v-if="historialOrdenado.length" class="timeline">
           <li v-for="evento in historialOrdenado" :key="evento.id_historial">

@@ -215,13 +215,15 @@ export async function cargarResumenTesista(
         .replace(/^./, (letra) => letra.toUpperCase()),
       texto: item.accion_realizada.startsWith('cambio_titulo_ejecutado:')
         ? 'Decanatura ejecutó el cambio de título. Presente el proyecto actualizado para iniciar nuevamente las revisiones de los jurados.'
+        : item.accion_realizada.startsWith('cambio_asesor_ejecutado:')
+        ? 'Decanatura ejecutó el cambio de asesor. Presente el proyecto o tesis con los datos del nuevo asesor. Se conservan las revisiones de los jurados.'
         : `${item.etapa_nueva?.nombre ?? 'Expediente'} · ${item.estado_nuevo?.nombre ?? 'Estado actualizado'}`,
       fecha: item.fecha_cambio,
       categoria: 'Sistema',
       etiqueta: 'Trámite',
       tono: 'system',
       icono: 'history',
-      destino: { name: 'expedientes-detalle', params: { id }, hash: item.accion_realizada.startsWith('cambio_titulo_ejecutado:') ? '#cambios-titulo' : '#historial' },
+      destino: { name: 'expedientes-detalle', params: { id }, hash: item.accion_realizada.startsWith('cambio_titulo_ejecutado:') ? '#cambios-titulo' : item.accion_realizada.startsWith('cambio_asesor_ejecutado:') ? '#cambios-integrantes' : '#historial' },
       leida: false,
     }))
   for (const item of observacionesUdi)

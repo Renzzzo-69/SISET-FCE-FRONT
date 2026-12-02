@@ -335,7 +335,7 @@ onMounted(cargar)
         </div>
       </section>
     </div>
-    <HistorialCambios v-if="seleccionado && !cargando" :expediente="seleccionado" />
+    <HistorialCambios v-if="seleccionado && !cargando" :expediente="seleccionado" @actualizado="cargarDetalle" />
   </section>
 </template>
 
