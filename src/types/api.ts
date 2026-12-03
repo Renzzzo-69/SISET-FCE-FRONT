@@ -85,7 +85,9 @@ export interface InformeExpediente {
   titulo: string
   turnitin: number | null
   archivo_adjunto: string | null
+  archivo_formato: 'pdf' | 'docx' | null
   carta_aceptacion_asesor: string | null
+  carta_aceptacion_formato: 'pdf' | 'docx' | null
   estado: 0 | 1
 }
 
@@ -238,6 +240,7 @@ export interface ExpedienteDetalle {
   id_expediente: number
   cod_expediente: string
   solicitud_adjunta: string | null
+  solicitud_formato: 'pdf' | 'docx' | null
   version: number
   declaro_normativas: boolean
   declaro_documentos_fieles: boolean

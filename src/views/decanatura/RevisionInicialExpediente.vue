@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import api, { verDocumentoPrivado } from '@/services/api'
+import api, { descargarDocumentoPrivado, verDocumentoPrivado } from '@/services/api'
 import type { ExpedienteDetalle, ExpedienteDetalleResponse, ParticipanteExpediente } from '@/types/api'
 import DocumentoAcciones from '@/components/DocumentoAcciones.vue'
 import { obtenerObservacionesDecanatura } from '@/utils/observacionesDecanatura'
@@ -52,14 +52,26 @@ async function cargar() {
   }
 }
 
-async function abrir(rutaApi: string | null, etiqueta: string) {
+type FormatoDocumento = 'pdf' | 'docx' | null
+
+function esPdf(formato: FormatoDocumento) {
+  return formato === 'pdf'
+}
+
+async function abrir(
+  rutaApi: string | null,
+  etiqueta: string,
+  formato: FormatoDocumento,
+  nombreArchivo: string,
+) {
   if (!rutaApi) {
     error.value = `El ${etiqueta} no tiene un archivo disponible.`
     return
   }
   error.value = ''
   try {
-    await verDocumentoPrivado(rutaApi)
+    if (esPdf(formato)) await verDocumentoPrivado(rutaApi)
+    else await descargarDocumentoPrivado(rutaApi, nombreArchivo)
   } catch (causa) {
     error.value = mensajeError(causa)
   }
@@ -145,15 +157,15 @@ onMounted(cargar)
           <div class="space-y-3">
             <div class="flex flex-col gap-3 rounded-xl border border-outline-variant/40 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div class="flex min-w-0 items-center gap-3"><span class="material-symbols-outlined shrink-0 rounded-lg bg-primary-container p-2 text-primary">description</span><div class="min-w-0"><strong>Solicitud de inscripción</strong><p class="text-sm text-on-surface-variant">Documento presentado por el tesista</p></div></div>
-              <button type="button" class="shrink-0 rounded-lg border border-primary px-4 py-2 font-bold text-primary disabled:opacity-40" :disabled="!detalle.solicitud_adjunta" @click="abrir(`/api/expedientes/${id}/documentos/solicitud`, 'documento de solicitud')">Visualizar</button>
+              <button type="button" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-primary px-4 py-2 font-bold text-primary disabled:opacity-40" :disabled="!detalle.solicitud_adjunta" @click="abrir(`/api/expedientes/${id}/documentos/solicitud`, 'documento de solicitud', detalle.solicitud_formato, `solicitud-${detalle.cod_expediente}`)"><span class="material-symbols-outlined !text-lg">{{ esPdf(detalle.solicitud_formato) ? 'visibility' : 'download' }}</span>{{ esPdf(detalle.solicitud_formato) ? 'Visualizar' : 'Descargar' }}</button>
             </div>
             <div class="flex flex-col gap-3 rounded-xl border border-outline-variant/40 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div class="flex min-w-0 items-center gap-3"><span class="material-symbols-outlined shrink-0 rounded-lg bg-secondary-container p-2 text-secondary">picture_as_pdf</span><div class="min-w-0"><strong class="block break-words">{{ proyecto?.titulo ?? 'Informe de proyecto' }}</strong><p class="text-sm text-on-surface-variant">Proyecto de investigación · versión {{ proyecto?.version ?? '-' }}</p></div></div>
-              <button type="button" class="shrink-0 rounded-lg border border-primary px-4 py-2 font-bold text-primary disabled:opacity-40" :disabled="!proyecto?.archivo_adjunto" @click="abrir(proyecto ? `/api/expedientes/${id}/informes/${proyecto.id_informe_proyecto_tesis}/documento` : null, 'informe del proyecto')">Visualizar</button>
+              <div class="flex min-w-0 items-center gap-3"><span class="material-symbols-outlined shrink-0 rounded-lg bg-secondary-container p-2 text-secondary">{{ esPdf(proyecto?.archivo_formato ?? null) ? 'picture_as_pdf' : 'description' }}</span><div class="min-w-0"><strong class="block break-words">{{ proyecto?.titulo ?? 'Informe de proyecto' }}</strong><p class="text-sm text-on-surface-variant">Proyecto de investigación · versión {{ proyecto?.version ?? '-' }}</p></div></div>
+              <button type="button" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-primary px-4 py-2 font-bold text-primary disabled:opacity-40" :disabled="!proyecto?.archivo_adjunto" @click="abrir(proyecto ? `/api/expedientes/${id}/informes/${proyecto.id_informe_proyecto_tesis}/documento` : null, 'informe del proyecto', proyecto?.archivo_formato ?? null, `proyecto-${detalle.cod_expediente}`)"><span class="material-symbols-outlined !text-lg">{{ esPdf(proyecto?.archivo_formato ?? null) ? 'visibility' : 'download' }}</span>{{ esPdf(proyecto?.archivo_formato ?? null) ? 'Visualizar' : 'Descargar' }}</button>
             </div>
             <div v-if="proyecto?.carta_aceptacion_asesor" class="flex flex-col gap-3 rounded-xl border border-outline-variant/40 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div class="flex min-w-0 items-center gap-3"><span class="material-symbols-outlined shrink-0 rounded-lg bg-surface-container-high p-2 text-primary">verified</span><div class="min-w-0"><strong>Carta de aceptación del asesor</strong><p class="text-sm text-on-surface-variant">Documento complementario</p></div></div>
-              <button type="button" class="shrink-0 rounded-lg border border-primary px-4 py-2 font-bold text-primary" @click="abrir(`/api/expedientes/${id}/informes/${proyecto.id_informe_proyecto_tesis}/carta-aceptacion`, 'carta de aceptación')">Visualizar</button>
+              <button type="button" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-primary px-4 py-2 font-bold text-primary" @click="abrir(`/api/expedientes/${id}/informes/${proyecto.id_informe_proyecto_tesis}/carta-aceptacion`, 'carta de aceptación', proyecto.carta_aceptacion_formato, `carta-aceptacion-${detalle.cod_expediente}`)"><span class="material-symbols-outlined !text-lg">{{ esPdf(proyecto.carta_aceptacion_formato) ? 'visibility' : 'download' }}</span>{{ esPdf(proyecto.carta_aceptacion_formato) ? 'Visualizar' : 'Descargar' }}</button>
             </div>
           </div>
         </article>

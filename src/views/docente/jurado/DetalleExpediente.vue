@@ -38,13 +38,20 @@ type Detalle = {
     version: number
     turnitin: number
     archivo: string
+    formato: 'pdf' | 'docx' | null
     fecha_revision: string | null
   }
   tesista: Persona & { escuela: string | null }
   asesoria: { asesor: Persona | null; coasesor: Persona | null }
   jurados: Jurado[]
   resolucion: { numero: string; archivo: string; fecha: string } | null
-  mi_revision: { veredicto: string; comentarios: string | null; ronda: number; fecha: string } | null
+  mi_revision: {
+    veredicto: string
+    comentarios: string | null
+    ronda: number
+    fecha: string
+    esperando_subsanacion: boolean
+  } | null
   plantilla_observaciones: { nombre: string; archivo: string } | null
 }
 
@@ -70,6 +77,13 @@ const aviso = ref('')
 const label = computed(() => (props.kind === 'proyecto' ? 'Proyecto' : 'Tesis'))
 const aprobada = computed(() => props.status === 'aprobada')
 const progressWidth = computed(() => (aprobada.value ? '100%' : '66%'))
+const esperandoSubsanacion = computed(() => Boolean(detalle.value?.mi_revision?.esperando_subsanacion))
+const limiteRondasAlcanzado = computed(() => (detalle.value?.mi_revision?.ronda ?? 0) >= 3)
+const evaluacionBloqueada = computed(() =>
+  detalle.value?.mi_revision?.veredicto === 'Aprobado'
+  || esperandoSubsanacion.value
+  || limiteRondasAlcanzado.value,
+)
 
 function archivoUrl(ruta: string | null | undefined) {
   if (!ruta) return null
@@ -102,9 +116,9 @@ async function verInforme() {
   if (!detalle.value) return
   aviso.value = ''
   try {
-    await verDocumentoPrivado(
-      `/api/expedientes/${props.id}/informes/${detalle.value.informe.id}/documento`,
-    )
+    const ruta = `/api/expedientes/${props.id}/informes/${detalle.value.informe.id}/documento`
+    if (detalle.value.informe.formato === 'pdf') await verDocumentoPrivado(ruta)
+    else await descargarDocumentoPrivado(ruta, `${props.kind}-${detalle.value.expediente.codigo}`)
   } catch (e: any) {
     aviso.value = e.response?.data?.message ?? e.message ?? 'No se pudo abrir el informe.'
   }
@@ -120,6 +134,18 @@ async function descargarDocumentoRonda(ruta: string, nombre: string) {
 }
 
 async function registrarEvaluacion(veredicto: 'Aprobado' | 'Observado') {
+  if (esperandoSubsanacion.value) {
+    aviso.value = 'Debe esperar a que el tesista subsane las observaciones de la ronda actual.'
+    mostrarObservaciones.value = false
+    mostrarAprobacion.value = false
+    return
+  }
+  if (limiteRondasAlcanzado.value) {
+    aviso.value = 'Ya se alcanzó el máximo de tres rondas de evaluación.'
+    mostrarObservaciones.value = false
+    mostrarAprobacion.value = false
+    return
+  }
   if (veredicto === 'Observado' && !archivoObservaciones.value) {
     aviso.value = 'Seleccione el documento que contiene sus observaciones.'
     return
@@ -129,6 +155,7 @@ async function registrarEvaluacion(veredicto: 'Aprobado' | 'Observado') {
   aviso.value = ''
   errorObservaciones.value = ''
   errorAprobacion.value = ''
+  const rondaAntesDelEnvio = detalle.value?.mi_revision?.ronda ?? 0
   try {
     const payload = new FormData()
     payload.append('veredicto', veredicto)
@@ -138,7 +165,7 @@ async function registrarEvaluacion(veredicto: 'Aprobado' | 'Observado') {
     const { data } = await api.post(
       `/docente/expedientes/${props.id}/revision-jurado`,
       payload,
-      { timeout: 20_000 },
+      { timeout: 90_000 },
     )
     mostrarObservaciones.value = false
     mostrarAprobacion.value = false
@@ -151,9 +178,26 @@ async function registrarEvaluacion(veredicto: 'Aprobado' | 'Observado') {
       aviso.value = data.message
     }
   } catch (e: any) {
+    if (e.code === 'ECONNABORTED') {
+      await cargar()
+      const revisionActual = detalle.value?.mi_revision
+      const seRegistro = Boolean(
+        revisionActual
+        && revisionActual.ronda > rondaAntesDelEnvio
+        && revisionActual.veredicto === veredicto,
+      )
+      if (seRegistro) {
+        mostrarObservaciones.value = false
+        mostrarAprobacion.value = false
+        archivoObservaciones.value = null
+        if (veredicto === 'Observado') mostrarObservacionEnviada.value = true
+        else aviso.value = 'La aprobación se registró correctamente.'
+        return
+      }
+    }
     const errores = Object.values(e.response?.data?.errors ?? {}).flat().join(' ')
     const mensaje = e.code === 'ECONNABORTED'
-      ? 'El servidor tardó demasiado en responder. Verifique la conexión con la base de datos e inténtelo nuevamente.'
+      ? 'No se pudo confirmar el registro. El estado fue actualizado; verifíquelo antes de volver a enviar.'
       : e.response?.data?.message || errores || e.message || 'No se pudo registrar la evaluación.'
     if (veredicto === 'Observado') errorObservaciones.value = mensaje
     else errorAprobacion.value = mensaje
@@ -163,6 +207,14 @@ async function registrarEvaluacion(veredicto: 'Aprobado' | 'Observado') {
 }
 
 function abrirObservaciones() {
+  if (esperandoSubsanacion.value) {
+    aviso.value = 'Debe esperar a que el tesista subsane las observaciones de la ronda actual.'
+    return
+  }
+  if (limiteRondasAlcanzado.value) {
+    aviso.value = 'Ya se alcanzó el máximo de tres rondas de evaluación.'
+    return
+  }
   procesando.value = false
   archivoObservaciones.value = null
   errorObservaciones.value = ''
@@ -171,6 +223,14 @@ function abrirObservaciones() {
 }
 
 function abrirAprobacion() {
+  if (esperandoSubsanacion.value) {
+    aviso.value = 'Debe esperar a que el tesista subsane las observaciones de la ronda actual.'
+    return
+  }
+  if (limiteRondasAlcanzado.value) {
+    aviso.value = 'Ya se alcanzó el máximo de tres rondas de evaluación.'
+    return
+  }
   errorAprobacion.value = ''
   aviso.value = ''
   mostrarAprobacion.value = true
@@ -518,18 +578,28 @@ watch(() => [props.id, props.kind, props.responsibility], cargar, { immediate: t
           </div>
         </article>
 
+        <div v-if="esperandoSubsanacion" class="rounded-xl border border-tertiary/30 bg-tertiary-container/10 p-4 text-tertiary">
+          <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined">hourglass_top</span>
+            <div>
+              <p class="font-bold">Esperando subsanación del tesista</p>
+              <p class="mt-1 text-sm">No puede registrar otra ronda ni aprobar el informe hasta que el tesista presente las observaciones levantadas y el proyecto corregido.</p>
+            </div>
+          </div>
+        </div>
+
         <div class="flex flex-wrap justify-end gap-4 py-6 border-t border-outline-variant">
           <button
             v-if="detalle.informe.archivo"
             type="button"
             class="h-11 px-5 border border-primary text-primary rounded-lg font-bold flex items-center justify-center gap-2"
             @click="verInforme"
-            ><span class="material-symbols-outlined">visibility</span>Ver informe</button>
+            ><span class="material-symbols-outlined">{{ detalle.informe.formato === 'pdf' ? 'visibility' : 'download' }}</span>{{ detalle.informe.formato === 'pdf' ? 'Ver informe' : 'Descargar informe' }}</button>
           <template v-if="responsibility === 'jurado'">
-            <button type="button" class="h-11 px-5 border border-tertiary text-tertiary rounded-lg font-bold flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50" :disabled="detalle.mi_revision?.veredicto === 'Aprobado'" @click="abrirObservaciones">
+            <button type="button" class="h-11 px-5 border border-tertiary text-tertiary rounded-lg font-bold flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50" :disabled="evaluacionBloqueada" :title="esperandoSubsanacion ? 'Espere la subsanación del tesista' : (limiteRondasAlcanzado ? 'Se alcanzó el máximo de tres rondas' : undefined)" @click="abrirObservaciones">
               <span class="material-symbols-outlined">edit_note</span>Realizar observaciones
             </button>
-            <button type="button" class="h-11 px-5 border-2 border-secondary text-secondary rounded-lg font-bold flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50" :disabled="procesando || detalle.mi_revision?.veredicto === 'Aprobado'" @click="abrirAprobacion">
+            <button type="button" class="h-11 px-5 border-2 border-secondary text-secondary rounded-lg font-bold flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50" :disabled="procesando || evaluacionBloqueada" :title="esperandoSubsanacion ? 'Espere la subsanación del tesista' : (limiteRondasAlcanzado ? 'Se alcanzó el máximo de tres rondas' : undefined)" @click="abrirAprobacion">
               <span class="material-symbols-outlined">check_circle</span>{{ detalle.mi_revision?.veredicto === 'Aprobado' ? 'Informe aprobado' : 'Aprobar informe' }}
             </button>
           </template>
