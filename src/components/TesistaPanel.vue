@@ -65,6 +65,8 @@ const faseTesis = computed(() =>
 const pendientes = computed(() => resumen.value?.pendientes ?? 0)
 const descripcionEstado = computed(() => {
   if (!detalle.value) return 'Registra tu expediente para iniciar el trámite.'
+  if (etapa.value === 'registro_expediente_digital' && estado.value === 'observado')
+    return 'Decanatura devolvió tu expediente. Revisa y subsana las observaciones.'
   if (estado.value === 'pendiente_subsanacion' && pendientes.value > 0)
     return 'Requiere subsanación por parte del tesista.'
   if (estado.value === 'en_revision') return 'Tu expediente se encuentra en evaluación.'
@@ -109,7 +111,7 @@ const acciones = computed(() => [
     : {
         titulo:
           pendientes.value > 0
-            ? estado.value === 'pendiente_subsanacion'
+            ? estado.value === 'pendiente_subsanacion' || (etapa.value === 'registro_expediente_digital' && estado.value === 'observado')
               ? 'Subsanar observaciones'
               : 'Revisar observaciones'
             : 'Consultar seguimiento',

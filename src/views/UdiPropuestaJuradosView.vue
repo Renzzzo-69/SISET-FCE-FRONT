@@ -4,7 +4,6 @@ import axios from 'axios'
 import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/services/api'
-import PlazosExpediente from '@/components/PlazosExpediente.vue'
 
 type Expediente = { id: number; codigo: string; tesista: string; estado: string; estado_codigo: string }
 type Contexto = Expediente & { titulo: string; escuela: string; id_escuela: number; linea_investigacion: string | null; asesor: string; coasesor: string | null }
@@ -71,6 +70,12 @@ async function cargarDatos(id?: number | null) {
   cargando.value = true
   error.value = ''
   aviso.value = ''
+  contexto.value = null
+  docentes.value = []
+  expedientes.value = []
+  seleccionados.value = {}
+  archivoPropuesta.value = null
+  expedienteSeleccionado.value = id ?? null
 
   try {
     const { data } = await api.get<Respuesta>('/udi/propuesta-jurados/opciones', {
@@ -83,8 +88,10 @@ async function cargarDatos(id?: number | null) {
     areas.value = data.filtros.areas
     expedienteSeleccionado.value = data.contexto?.id ?? null
     seleccionados.value = {}
-  } catch {
-    error.value = 'No se pudo cargar la información de asignación desde la base de datos.'
+  } catch (causa) {
+    error.value = axios.isAxiosError(causa)
+      ? causa.response?.data?.message ?? 'No se pudo cargar la información de asignación desde la base de datos.'
+      : 'No se pudo cargar la información de asignación desde la base de datos.'
   } finally {
     cargando.value = false
   }
@@ -96,7 +103,7 @@ function cambiarExpediente() {
 
 function alternarDocente(docente: Docente, marcado: boolean) {
   aviso.value = ''
-  if (docente.no_seleccionable || guardando.value) return
+  if (!contexto.value || cargando.value || docente.no_seleccionable || guardando.value) return
 
   if (!marcado) {
     delete seleccionados.value[docente.id]
@@ -114,7 +121,7 @@ function alternarDocente(docente: Docente, marcado: boolean) {
 }
 
 function seleccionBloqueada(docente: Docente) {
-  return cargando.value || guardando.value || docente.no_seleccionable ||
+  return cargando.value || guardando.value || !contexto.value || docente.no_seleccionable ||
     (cantidadSeleccionados.value >= maxJurados && !(docente.id in seleccionados.value))
 }
 
@@ -139,13 +146,18 @@ function cargoOcupado(cargo: string, idDocente: number) {
 }
 
 async function validarSeleccion() {
+  if (cargando.value || guardando.value) return
+  if (!contexto.value?.id_escuela) {
+    aviso.value = 'No se pudo cargar el expediente y la escuela del tesista. Reintente la consulta antes de registrar la propuesta.'
+    return
+  }
   const cargos = Object.values(seleccionados.value)
   if (cantidadSeleccionados.value !== maxJurados || cargos.some((cargo) => !cargo) || new Set(cargos).size !== maxJurados) {
     aviso.value = 'Seleccione exactamente tres docentes y asigne un cargo diferente a cada uno.'
     return
   }
 
-  if (docentesSeleccionados.value.filter((docente) => docente.misma_escuela).length < 2) {
+  if (docentesSeleccionados.value.filter((docente) => docente.id_escuela === contexto.value?.id_escuela).length < 2) {
     aviso.value = 'Seleccione al menos dos docentes de la misma escuela del tesista.'
     return
   }
@@ -155,7 +167,6 @@ async function validarSeleccion() {
     return
   }
 
-  if (!contexto.value) return
   guardando.value = true
   aviso.value = ''
   try {
@@ -195,7 +206,6 @@ onMounted(() => {
 </script>
 
 <template>
-  <PlazosExpediente v-if="Number(route.params.id)" :expediente="Number(route.params.id)" />
   <div class="max-w-container-max-width mx-auto p-gutter pb-32">
     <div class="flex items-center gap-4 mb-8">
       <button type="button" class="w-10 h-10 rounded-full border border-outline-variant/30 flex items-center justify-center text-primary hover:bg-surface-container" @click="router.back()">
@@ -248,7 +258,7 @@ onMounted(() => {
           <p v-if="contexto.coasesor" class="mt-2 text-sm text-on-surface-variant">Coasesor: {{ contexto.coasesor }}</p>
         </div>
       </div>
-      <div v-else class="p-card-padding text-center text-on-surface-variant">No hay un expediente activo para mostrar.</div>
+      <div v-else class="p-card-padding text-center text-on-surface-variant">{{ cargando ? 'Cargando contexto del proyecto...' : error ? 'No se pudo consultar el contexto del expediente.' : 'No hay expedientes pendientes de propuesta de jurados.' }}</div>
     </div>
 
     <div class="bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-sm mb-6 p-card-padding">
@@ -310,7 +320,7 @@ onMounted(() => {
       <div class="flex gap-4 items-center"><div class="flex -space-x-2"><div v-for="docente in docentesSeleccionados" :key="docente.id" class="w-8 h-8 rounded-full bg-secondary-container border-2 border-white flex items-center justify-center text-[10px] font-bold">{{ docente.iniciales }}</div><div v-if="cantidadSeleccionados < 3" class="w-8 h-8 rounded-full bg-surface-container-highest border-2 border-white flex items-center justify-center text-[10px] text-outline">?</div></div><p class="text-sm"><span class="text-primary font-bold">{{ cantidadSeleccionados }}</span> de {{ maxJurados }} jurados seleccionados</p></div>
       <div class="flex flex-col gap-2">
         <p v-if="aviso" role="alert" class="text-sm font-bold text-error">{{ aviso }}</p>
-        <div class="flex gap-4"><button type="button" :disabled="guardando" class="px-8 py-3 rounded-full hover:bg-surface-container disabled:opacity-60" @click="cancelar">Cancelar</button><button type="button" :disabled="guardando" class="px-10 py-3 rounded-full bg-primary-container text-white shadow-lg flex items-center gap-2 disabled:opacity-60" @click="validarSeleccion"><span class="material-symbols-outlined !text-lg">check_circle</span>{{ guardando ? 'Registrando...' : 'Registrar propuesta' }}</button></div>
+        <div class="flex gap-4"><button type="button" :disabled="guardando" class="px-8 py-3 rounded-full hover:bg-surface-container disabled:opacity-60" @click="cancelar">Cancelar</button><button type="button" :disabled="guardando || cargando || !contexto" class="px-10 py-3 rounded-full bg-primary-container text-white shadow-lg flex items-center gap-2 disabled:opacity-60" @click="validarSeleccion"><span class="material-symbols-outlined !text-lg">check_circle</span>{{ guardando ? 'Registrando...' : 'Registrar propuesta' }}</button></div>
       </div>
     </div>
   </div>

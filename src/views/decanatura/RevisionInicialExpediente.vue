@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import api, { verDocumentoPrivado } from '@/services/api'
 import type { ExpedienteDetalle, ExpedienteDetalleResponse, ParticipanteExpediente } from '@/types/api'
+import DocumentoAcciones from '@/components/DocumentoAcciones.vue'
+import { obtenerObservacionesDecanatura } from '@/utils/observacionesDecanatura'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,7 +18,8 @@ const confirmar = ref(false)
 const confirmarDevolucion = ref(false)
 const motivoDevolucion = ref('')
 const id = computed(() => Number(route.params.id))
-const proyecto = computed(() => detalle.value?.informes.find((informe) => informe.es_tesis === 0) ?? null)
+const proyecto = computed(() => detalle.value?.informes.find((informe) => informe.es_tesis === 0 && informe.estado === 1) ?? null)
+const observaciones = computed(() => obtenerObservacionesDecanatura(detalle.value).reverse())
 
 function nombre(persona: ParticipanteExpediente | null | undefined) {
   return persona
@@ -155,6 +158,17 @@ onMounted(cargar)
           </div>
         </article>
       </div>
+
+      <article v-for="item in observaciones" :key="item.evento.id_historial" class="rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm">
+        <h2 class="font-bold text-primary">Observación de Decanatura · Ronda {{ item.numeroRonda }}</h2>
+        <p class="mt-2 whitespace-pre-wrap text-sm">{{ item.evento.detalle }}</p>
+        <div v-if="item.subsanacion" class="mt-4 space-y-3 rounded-xl bg-surface-container-low p-4">
+          <h3 class="font-bold text-primary">Subsanación del tesista</h3>
+          <p v-if="item.subsanacion.detalle" class="whitespace-pre-wrap text-sm">{{ item.subsanacion.detalle }}</p>
+          <DocumentoAcciones v-if="item.subsanacion.archivo_adjunto" :archivo="item.subsanacion.archivo_adjunto" nombre="Documento corregido" />
+          <DocumentoAcciones v-if="item.subsanacion.solicitud_adjunta" :archivo="item.subsanacion.solicitud_adjunta" nombre="Solicitud corregida" />
+        </div>
+      </article>
 
       <footer class="flex flex-col gap-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div><h2 class="font-bold text-primary">Primer filtro de Decanatura</h2><p class="text-sm text-on-surface-variant"></p></div>

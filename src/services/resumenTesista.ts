@@ -1,5 +1,6 @@
 import type { RouteLocationRaw } from 'vue-router'
 import api from '@/services/api'
+import { devolucionDecanatura, obtenerObservacionesDecanatura } from '@/utils/observacionesDecanatura'
 import { consultarPlazos, fechaPlazo, textoPlazo, type PlazoTramite } from '@/services/plazos'
 import type {
   Expediente,
@@ -188,7 +189,11 @@ export async function cargarResumenTesista(
   const pendientesJurados = [...ultimasJurados.values()].filter(
     (item) => item.veredicto.toLowerCase() === 'observado',
   ).length
-  if (etapa === 'revision_requisitos_documentarios') {
+  const observacionesDecanatura = obtenerObservacionesDecanatura(resumen.detalle)
+  if (etapa === 'registro_expediente_digital') {
+    resumen.observaciones = observacionesDecanatura.filter((item) => item.estado !== 'cerrada').length
+    resumen.pendientes = observacionesDecanatura.filter((item) => item.estado === 'pendiente').length
+  } else if (etapa === 'revision_requisitos_documentarios') {
     resumen.observaciones =
       revision.status === 'rejected'
         ? null
@@ -204,7 +209,7 @@ export async function cargarResumenTesista(
       jurados.status === 'rejected' ? null : pendientesJurados
   }
   const avisos: AvisoTesista[] = resumen.detalle.historial
-    .filter((item) => !item.accion_realizada.includes('resolucion'))
+    .filter((item) => !item.accion_realizada.includes('resolucion') && item.accion_realizada !== devolucionDecanatura)
     .map((item) => ({
       id: `historial-${item.id_historial}`,
       titulo: item.accion_realizada.startsWith('cambio_titulo_ejecutado:')
@@ -226,6 +231,18 @@ export async function cargarResumenTesista(
       destino: { name: 'expedientes-detalle', params: { id }, hash: item.accion_realizada.startsWith('cambio_titulo_ejecutado:') ? '#cambios-titulo' : item.accion_realizada.startsWith('cambio_asesor_ejecutado:') ? '#cambios-integrantes' : '#historial' },
       leida: false,
     }))
+  for (const item of observacionesDecanatura) avisos.push({
+    id: `historial-${item.evento.id_historial}`,
+    titulo: 'Observación de Decanatura',
+    texto: item.evento.detalle ?? 'Decanatura devolvió el expediente para su corrección.',
+    fecha: item.evento.fecha_cambio,
+    categoria: 'Observaciones',
+    etiqueta: 'Decanatura',
+    tono: item.estado === 'cerrada' ? 'system' : 'warning',
+    icono: 'rate_review',
+    destino: { name: 'observaciones', query: { expediente: id, etapa: 'proyecto', evaluador: 'decanatura' } },
+    leida: false,
+  })
   for (const item of observacionesUdi)
     avisos.push({
       id: `observacion-${item.id_observacion_documentaria}-${item.estado}`,
@@ -241,7 +258,7 @@ export async function cargarResumenTesista(
       etiqueta: 'Observación',
       tono: item.estado === 'cerrada' ? 'success' : 'warning',
       icono: 'rate_review',
-      destino: { name: 'observaciones', query: { expediente: id, etapa: 'proyecto' } },
+      destino: { name: 'observaciones', query: { expediente: id, etapa: 'proyecto', evaluador: 'udi' } },
       leida: false,
     })
   for (const item of resumen.revisionesJurados)

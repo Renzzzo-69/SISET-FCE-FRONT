@@ -119,6 +119,7 @@ const servicio = new Function(
   'consultarPlazos',
   'fechaPlazo',
   'textoPlazo',
+  compilar(readFileSync(new URL('../src/utils/observacionesDecanatura.ts', import.meta.url), 'utf8')) +
   `${compilar(readFileSync(new URL('../src/services/resumenTesista.ts', import.meta.url), 'utf8'))}; return { cargarResumenTesista, pasoTesista, pasosTesista };`,
 )(api, async (id) => (await api.get(`/expedientes/${id}/plazos`)).data.data, () => '', () => '')
 const inicioConsultas = consultas.length
@@ -176,6 +177,28 @@ const avisoAsesor = (await servicio.cargarResumenTesista(10)).avisos.find(item =
 assert.match(avisoAsesor.texto, /Presente el proyecto o tesis/)
 assert.equal(avisoAsesor.destino.hash, '#cambios-integrantes')
 detalle.historial.pop()
+detalle.historial.push({ id_historial: 92, accion_realizada: 'expediente_devuelto_al_tesista_por_decanatura', detalle: 'La solicitud requiere firma.', fecha_cambio: '2026-12-02' })
+detalle.etapa_actual.codigo = 'registro_expediente_digital'
+detalle.estado_actual.codigo = 'observado'
+const resumenDecanatura = await servicio.cargarResumenTesista(10)
+assert.equal(resumenDecanatura.observaciones, 1)
+assert.equal(resumenDecanatura.pendientes, 1)
+const avisoDecanatura = resumenDecanatura.avisos.find((item) => item.id === 'historial-92')
+assert.equal(avisoDecanatura.categoria, 'Observaciones')
+assert.equal(avisoDecanatura.texto, 'La solicitud requiere firma.')
+assert.equal(avisoDecanatura.destino.name, 'observaciones')
+assert.equal(avisoDecanatura.destino.query.evaluador, 'decanatura')
+assert.equal(resumenDecanatura.avisos.filter((item) => item.id === 'historial-92').length, 1, 'No duplica el aviso del historial')
+detalle.historial.push({ id_historial: 93, accion_realizada: 'subsanacion_decanatura_presentada:92', fecha_cambio: '2026-12-02' })
+detalle.estado_actual.codigo = 'pendiente_derivacion'
+const enRevisionDecanatura = await servicio.cargarResumenTesista(10)
+assert.equal(enRevisionDecanatura.pendientes, 0)
+assert.equal(enRevisionDecanatura.observaciones, 1, 'El documento enviado sigue abierto hasta que Decanatura lo revise')
+detalle.estado_actual.codigo = 'derivado_udi'
+assert.equal((await servicio.cargarResumenTesista(10)).observaciones, 0, 'La derivación cierra la observación del primer filtro')
+detalle.historial.splice(-2)
+detalle.etapa_actual.codigo = 'revision_requisitos_documentarios'
+detalle.estado_actual.codigo = 'pendiente_subsanacion'
 assert.equal(servicio.pasoTesista('revision_requisitos_documentarios', 'en_revision'), 2)
 assert.equal(servicio.pasoTesista('revision_requisitos_documentarios', 'conforme'), 3)
 assert.equal(servicio.pasoTesista('revision_jurados_proyecto', 'en_revision'), 5)

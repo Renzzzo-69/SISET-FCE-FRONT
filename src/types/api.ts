@@ -137,6 +137,8 @@ export interface EventoHistorialExpediente {
   fecha_cambio: string
   accion_realizada: string
   detalle: string | null
+  archivo_adjunto?: ArchivoConsulta | null
+  solicitud_adjunta?: ArchivoConsulta | null
   etapa_anterior: EtapaExpedienteActual | null
   etapa_nueva: EtapaExpedienteActual | null
   estado_anterior: EstadoExpedienteActual | null

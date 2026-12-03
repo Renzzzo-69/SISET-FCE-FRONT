@@ -23,6 +23,11 @@ const source = ts
     },
   })
   .outputText.replace('export {};', '')
+const obtenerObservacionesDecanatura = new Function(
+  ts.transpileModule(readFileSync(new URL('../src/utils/observacionesDecanatura.ts', import.meta.url), 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText.replaceAll('export ', '') + '; return obtenerObservacionesDecanatura;',
+)()
 const storage = new Map()
 const sessionStorage = {
   getItem: (key) => storage.get(key),
@@ -87,20 +92,26 @@ const setup = new Function(
   'api',
   'axios',
   'sessionStorage',
-  `${source}\nreturn { cargar, enviar, puedeEnviar, validarArchivo, archivo, errorFormulario, comentarios, guardarBorrador, seleccionar, revision, observaciones, actual, otras, expedientes, aviso, etapa, evaluador, revisionesJurados, columnasJurados, juradosAsignados, tieneJurados, cargarRevision, seleccionarJurado, validarArchivoJurado, enviarJurado, archivoLevantamiento, archivoProyecto, comentarioJurado, errorJurado, seleccionJurado, enviando };`,
+  'obtenerObservacionesDecanatura',
+  `${source}\nreturn { cargar, enviar, puedeEnviar, validarArchivo, soltarArchivo, archivo, solicitudCorregida, errorFormulario, comentarios, guardarBorrador, seleccionar, revision, observaciones, actual, otras, expedientes, aviso, etapa, evaluador, revisionesJurados, columnasJurados, juradosAsignados, tieneJurados, cargarRevision, seleccionarJurado, validarArchivoJurado, enviarJurado, archivoLevantamiento, archivoProyecto, comentarioJurado, errorJurado, seleccionJurado, enviando, detalleDecanatura, error };`,
 )
+const route = { query: { expediente: '7' } }
 const view = setup(
   () => {},
   computed,
   ref,
   () => {},
-  () => ({ query: { expediente: '7' } }),
+  () => route,
   () => ({ usuario: { id_usuario: 1, alumno: { id_alumno: 5 } }, tieneRol: () => true }),
   api,
   axios,
   sessionStorage,
+  obtenerObservacionesDecanatura,
 )
 await view.cargar()
+storage.set('siset:subsanacion:1:7:9', 'Borrador previo de UDI')
+view.seleccionar(9)
+assert.equal(view.comentarios.value, 'Borrador previo de UDI', 'Conserva los borradores existentes de UDI')
 assert.doesNotMatch(descriptor.template.content, /Ronda Actual|v-model="ronda"/)
 assert.match(descriptor.template.content, /Ronda \{\{ actual.numeroRonda \}\}/)
 assert.match(descriptor.template.content, /Ronda \{\{ item.numeroRonda \}\}/)
@@ -323,3 +334,120 @@ assert.match(descriptor.template.content, /item.archivo_observacion/)
 console.log(
   'OK: subsanaciones por jurado y ronda, dos adjuntos obligatorios y recuperación ante errores.',
 )
+
+const detalleDecanatura = {
+  etapa_actual: { codigo: 'registro_expediente_digital' },
+  estado_actual: { codigo: 'observado' },
+  historial: [
+    { id_historial: 8, accion_realizada: 'expediente_devuelto_al_tesista_por_decanatura', detalle: 'Falta firmar la solicitud.', fecha_cambio: '2026-12-02' },
+    { id_historial: 6, accion_realizada: 'subsanacion_decanatura_presentada:5', detalle: 'Primer envío', fecha_cambio: '2026-12-01' },
+    { id_historial: 5, accion_realizada: 'expediente_devuelto_al_tesista_por_decanatura', detalle: 'Falta el documento completo.', fecha_cambio: '2026-12-01' },
+  ],
+}
+registro.etapa.codigo = 'registro_expediente_digital'
+registro.estado_actual.codigo = 'observado'
+api.get = async (url) => ({ data: url === '/expedientes' ? [registro]
+  : url.endsWith('/revisiones-jurados') ? { data: [], jurados: [] }
+    : { data: structuredClone(detalleDecanatura) } })
+await view.cargar()
+assert.equal(view.evaluador.value, 'decanatura', 'El primer filtro abre Decanatura sin depender de revisiones UDI')
+assert.equal(view.actual.value.id, 8)
+assert.equal(view.actual.value.observacion.detalle, 'Falta firmar la solicitud.')
+assert.equal(view.actual.value.numeroRonda, 2)
+assert.equal(view.otras.value[0].observacion.estado, 'cerrada', 'Las devoluciones anteriores conservan su historial')
+view.seleccionar(5)
+assert.equal(view.puedeEnviar.value, false, 'No se responde una devolución anterior')
+assert.equal(view.actual.value.respuesta.detalle, 'Primer envío')
+view.seleccionar(8)
+assert.equal(view.puedeEnviar.value, true)
+view.expedientes.value[0].id_tesista = 99
+assert.equal(view.puedeEnviar.value, false, 'Una devolución ajena no habilita el formulario')
+view.expedientes.value[0].id_tesista = 5
+let enviosDecanatura = 0
+api.post = async (url, body) => {
+  enviosDecanatura++
+  assert.equal(url, '/expedientes/7/decanatura/observaciones/8/subsanaciones')
+  if (fail) throw Error('Sin conexión')
+  assert.equal(body.get('archivo_adjunto').name, 'solicitud-firmada.pdf')
+  assert.equal(body.get('detalle'), 'Se adjunta la solicitud firmada.')
+  detalleDecanatura.estado_actual.codigo = registro.estado_actual.codigo = 'pendiente_derivacion'
+  detalleDecanatura.historial.push({ id_historial: 9, accion_realizada: 'subsanacion_decanatura_presentada:8', detalle: body.get('detalle'), fecha_cambio: '2026-12-02', archivo_adjunto: { ruta: '/api/expedientes/7/decanatura/subsanaciones/9/documento', formato: 'pdf' } })
+}
+await view.enviar()
+assert.equal(enviosDecanatura, 0, 'Decanatura también requiere un archivo corregido')
+view.comentarios.value = 'Se adjunta la solicitud firmada.'
+view.validarArchivo(new File(['documento'], 'solicitud-firmada.pdf'))
+view.guardarBorrador()
+fail = true
+await view.enviar()
+assert.ok(view.errorFormulario.value)
+assert.equal(view.archivo.value.name, 'solicitud-firmada.pdf')
+fail = false
+await view.enviar()
+assert.equal(view.actual.value.observacion.estado, 'en_subsanacion')
+assert.equal(view.actual.value.respuesta.archivo_adjunto.formato, 'pdf')
+assert.equal(view.puedeEnviar.value, false)
+await view.enviar()
+assert.equal(enviosDecanatura, 2, 'El formulario evita duplicar una subsanación enviada')
+for (const conInforme of [false, true]) {
+  const id = detalleDecanatura.historial.at(-1).id_historial + 1
+  detalleDecanatura.historial.push({ id_historial: id, accion_realizada: 'expediente_devuelto_al_tesista_por_decanatura', detalle: 'Corregir los documentos presentados.', fecha_cambio: '2026-12-03' })
+  detalleDecanatura.estado_actual.codigo = registro.estado_actual.codigo = 'observado'
+  await view.cargar()
+  view.validarArchivo(new File(['programa'], 'archivo.exe'), 'solicitud')
+  assert.equal(view.solicitudCorregida.value, null)
+  view.validarArchivo(new File([new Uint8Array(30 * 1024 * 1024 + 1)], 'grande.pdf'), 'solicitud')
+  assert.equal(view.solicitudCorregida.value, null)
+  view.soltarArchivo({ dataTransfer: { files: [new File(['solicitud'], 'solicitud.pdf')] } }, 'solicitud')
+  if (conInforme) view.soltarArchivo({ dataTransfer: { files: [new File(['informe'], 'informe.docx')] } })
+  let enviados = 0
+  api.post = async (url, body) => {
+    enviados++
+    assert.equal(url, `/expedientes/7/decanatura/observaciones/${id}/subsanaciones`)
+    assert.equal(body.get('solicitud_adjunta').name, 'solicitud.pdf')
+    assert.equal(body.get('archivo_adjunto')?.name ?? null, conInforme ? 'informe.docx' : null)
+    if (fail) throw Error('Sin conexión')
+    detalleDecanatura.estado_actual.codigo = registro.estado_actual.codigo = 'pendiente_derivacion'
+    detalleDecanatura.historial.push({ id_historial: id + 1, accion_realizada: `subsanacion_decanatura_presentada:${id}`, fecha_cambio: '2026-12-03', solicitud_adjunta: { ruta: `/api/expedientes/7/decanatura/subsanaciones/${id + 1}/documento?tipo=solicitud`, formato: 'pdf' } })
+  }
+  fail = true
+  await view.enviar()
+  assert.equal(view.solicitudCorregida.value.name, 'solicitud.pdf', 'El fallo conserva la solicitud')
+  if (conInforme) assert.equal(view.archivo.value.name, 'informe.docx', 'El fallo conserva ambos documentos')
+  fail = false
+  await view.enviar()
+  assert.equal(enviados, 2)
+  assert.equal(view.actual.value.respuesta.solicitud_adjunta.formato, 'pdf')
+  assert.equal(view.puedeEnviar.value, false)
+}
+detalleDecanatura.etapa_actual.codigo = registro.etapa.codigo = 'revision_requisitos_documentarios'
+detalleDecanatura.estado_actual.codigo = registro.estado_actual.codigo = 'observado'
+route.query.evaluador = 'decanatura'
+await view.cargar()
+assert.equal(view.evaluador.value, 'decanatura', 'El aviso permite consultar Decanatura después de avanzar de etapa')
+assert.ok(view.observaciones.value.every((item) => item.observacion.estado === 'cerrada'))
+assert.equal(view.puedeEnviar.value, false)
+route.query.evaluador = 'udi'
+registro.estado_actual.codigo = 'pendiente_subsanacion'
+datos.revision.requisitos[0].evaluacion.observaciones[0].estado = 'pendiente'
+api.get = async (url) => ({ data: url === '/expedientes' ? [registro]
+  : url.endsWith('/revisiones-jurados') ? { data: [], jurados: [] }
+    : { data: structuredClone(datos) } })
+await view.cargar()
+assert.equal(view.evaluador.value, 'udi')
+assert.equal(view.puedeEnviar.value, true, 'Las observaciones UDI se subsanan en UDI después de cerrar Decanatura')
+api.post = async (url, body) => {
+  assert.equal(url, '/expedientes/7/revision-documentaria/observaciones/9/subsanaciones')
+  assert.equal(body.get('solicitud_adjunta'), null, 'La nueva carga de solicitud se limita a Decanatura')
+}
+view.validarArchivo(new File(['corrección'], 'udi.pdf'))
+await view.enviar()
+assert.equal(registro.etapa.codigo, 'revision_requisitos_documentarios', 'Subsanar UDI no regresa al primer filtro')
+api.get = async () => { throw Error('Sin conexión') }
+await view.cargarRevision()
+assert.ok(view.error.value)
+assert.equal(view.observaciones.value.length, 0, 'Un fallo no conserva observaciones de otra consulta')
+assert.match(descriptor.template.content, /value="decanatura"/)
+assert.match(descriptor.template.content, /actual.respuesta.archivo_adjunto/)
+assert.match(descriptor.template.content, /actual.respuesta.solicitud_adjunta/)
+console.log('OK: Decanatura admite solicitud, informe o ambos; UDI conserva su etapa y el primer filtro queda cerrado.')

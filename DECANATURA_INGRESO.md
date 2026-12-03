@@ -44,3 +44,34 @@ Decanatura por la nueva regla de consulta. Los que ya fueron derivados o
 revisados conservan su situación; no se reescribe su historial.
 
 La interfaz de Decanatura queda a cargo de Desler.
+
+## Observaciones y subsanaciones del primer filtro
+
+Al devolver el expediente con `POST /api/expedientes/{id}/devolucion-tesista`,
+el motivo queda en `historial[].detalle`, con la acción
+`expediente_devuelto_al_tesista_por_decanatura`. El tesista lo recibe en
+Observaciones, el panel y las notificaciones, identificado como Decanatura.
+
+Para responder se utiliza
+`POST /api/expedientes/{id}/decanatura/observaciones/{idHistorial}/subsanaciones`,
+con un formulario multipart: `solicitud_adjunta` para la solicitud corregida y
+`archivo_adjunto` para el informe corregido (PDF o DOCX, hasta 30 MiB cada uno).
+Debe adjuntarse uno o ambos; `detalle` es opcional (hasta 5000 caracteres). Solo pueden enviarlo los
+tesistas del expediente, para la última devolución y mientras esté observado
+en `registro_expediente_digital`.
+
+El envío devuelve el expediente a `pendiente_derivacion`, registra
+`subsanacion_decanatura_presentada:{idHistorial}`. Actualiza la solicitud si se
+adjunta y registra una nueva versión del proyecto si se adjunta el informe.
+Los documentos enviados quedan también en la respuesta del historial.
+Decanatura puede revisarlos antes de devolver nuevamente o derivar a UDI.
+Una vez derivado a UDI, el primer filtro queda cerrado: las observaciones y
+subsanaciones de UDI se mantienen en `revision_requisitos_documentarios`.
+
+`GET /api/expedientes/{id}` incluye `historial[].archivo_adjunto` y
+`historial[].solicitud_adjunta` con `ruta` y `formato` para las respuestas.
+La ruta de solicitud agrega `?tipo=solicitud`; ambas exigen autorización sobre el expediente.
+Se requiere la migración del backend
+`2026_12_02_170000_add_archivo_adjunto_to_historial_expedientes.php`.
+Para conservar ambos adjuntos se requiere también
+`2026_12_03_000001_add_solicitud_adjunta_to_historial_expedientes.php`.
