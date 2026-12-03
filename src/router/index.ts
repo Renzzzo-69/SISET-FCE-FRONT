@@ -51,7 +51,8 @@ const ConfiguracionView = () => import('@/views/ConfiguracionView.vue')
 const CalendarioLaboralView = () => import('@/views/CalendarioLaboralView.vue')
 const ExpedientesPendientes = () => import('@/views/decanatura/ExpedientesPendientes.vue')
 const RevisionInicialExpediente = () => import('@/views/decanatura/RevisionInicialExpediente.vue')
-const NotificacionesSecretaria = () => import('@/views/secretaria/NotificacionesSecretaria.vue')
+const CasosParticulares = () => import('@/views/decanatura/CasosParticulares.vue')
+const DecanaturaReportes = () => import('@/views/decanatura/Reportes.vue')
 
 function rutaInicialPorRol(auth: ReturnType<typeof useAuthStore>) {
   if (auth.tieneRol('decanatura')) return { name: 'decanatura' }
@@ -237,6 +238,8 @@ const router = createRouter({
         },
         { path: 'documentos', name: 'decanatura-documentos', component: Documentos },
         { path: 'documentos/nuevo', name: 'decanatura-formatos-nuevo', component: AgregarFormato },
+        { path: 'casos-particulares', name: 'decanatura-casos-particulares', component: CasosParticulares },
+        { path: 'reportes', name: 'decanatura-reportes', component: DecanaturaReportes },
         { path: 'notificaciones', name: 'decanatura-notificaciones', component: Notificaciones },
         { path: 'configuracion', name: 'decanatura-configuracion', component: ConfiguracionView },
       ],
@@ -261,11 +264,6 @@ const router = createRouter({
           path: 'corregir-resolucion/proyecto/:idExpediente(\\d+)',
           name: 'secretaria-corregir-resolucion-proyecto',
           component: CorregirResolucion,
-        },
-        {
-          path: 'notificaciones',
-          name: 'secretaria-notificaciones',
-          component: NotificacionesSecretaria,
         },
         { path: 'configuracion', name: 'secretaria-configuracion', component: ConfiguracionView },
       ],

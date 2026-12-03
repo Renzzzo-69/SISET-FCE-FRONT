@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import * as XLSX from 'xlsx'
 import api from '@/services/api'
 
 type Fila = {
@@ -157,46 +158,59 @@ function rutaDetalle(f: Fila) {
   }
 }
 function exportar() {
-  const h = [
-    'Expediente',
-    'Título',
-    'Tesista',
-    'Escuela',
-    'Tipo',
-    'Responsabilidad',
-    'Cargo',
-    'Versión',
-    'Estado',
-    'Etapa',
-    'Fecha',
-    'Días',
-    'Ronda',
-    'Veredicto',
-  ]
-  const v = filtradas.value.map((f) => [
-    f.codigo,
-    f.titulo,
-    f.tesista,
-    f.escuela ?? '',
-    f.tipo,
-    f.responsabilidad,
-    f.cargo,
-    f.version,
-    f.estado,
-    f.etapa,
-    fecha(f.fecha),
-    f.dias_transcurridos,
-    f.ronda ?? '',
-    f.veredicto ?? '',
+  const libro = XLSX.utils.book_new()
+  const hojaResumen = XLSX.utils.aoa_to_sheet([
+    ['REPORTE DEL MÓDULO DOCENTE'],
+    ['Docente', docente.value.nombre],
+    ['Correo', docente.value.correo],
+    ['Fecha de exportación', new Date().toLocaleString('es-PE')],
+    [],
+    ['Indicador', 'Valor'],
+    ['Participaciones', resumen.value.participaciones],
+    ['Expedientes únicos', resumen.value.expedientes],
+    ['En revisión', resumen.value.revision],
+    ['Observados', resumen.value.observados],
+    ['Aprobados', resumen.value.aprobados],
+    ['Promedio de días', resumen.value.promedio],
+    ['Tasa de aprobación', `${resumen.value.tasa}%`],
   ])
-  const csv = [h, ...v]
-    .map((r) => r.map((x) => `"${String(x).replaceAll('"', '""')}"`).join(','))
-    .join('\r\n')
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
-  a.download = `reporte-docente-${new Date().toISOString().slice(0, 10)}.csv`
-  a.click()
-  URL.revokeObjectURL(a.href)
+  hojaResumen['!cols'] = [{ wch: 28 }, { wch: 42 }]
+  XLSX.utils.book_append_sheet(libro, hojaResumen, 'Resumen')
+
+  const hojaGraficos = XLSX.utils.aoa_to_sheet([
+    ['GRÁFICO', 'CATEGORÍA', 'VALOR'],
+    ...porTipo.value.map((item) => ['Tipo de trabajo', item.label, item.valor]),
+    ...porRol.value.map((item) => ['Responsabilidad', item.label, item.valor]),
+    ...estados.value.map((item) => ['Estados', item.label, item.valor]),
+    ...escuelas.value.map((item) => ['Escuelas', item.label, item.valor]),
+    ...meses.value.map((item) => ['Actividad mensual', item.label, item.valor]),
+  ])
+  hojaGraficos['!cols'] = [{ wch: 24 }, { wch: 42 }, { wch: 14 }]
+  XLSX.utils.book_append_sheet(libro, hojaGraficos, 'Datos de gráficos')
+
+  const hojaDetalle = XLSX.utils.json_to_sheet(filtradas.value.map((f) => ({
+    Expediente: f.codigo,
+    Título: f.titulo,
+    Tesista: f.tesista,
+    Escuela: f.escuela ?? '',
+    Tipo: f.tipo,
+    Responsabilidad: f.responsabilidad,
+    Cargo: f.cargo,
+    Versión: f.version,
+    Estado: f.estado,
+    Etapa: f.etapa,
+    Fecha: fecha(f.fecha),
+    Días: f.dias_transcurridos,
+    Ronda: f.ronda ?? '',
+    Veredicto: f.veredicto ?? '',
+  })))
+  hojaDetalle['!cols'] = [
+    { wch: 22 }, { wch: 55 }, { wch: 34 }, { wch: 25 }, { wch: 14 }, { wch: 18 },
+    { wch: 18 }, { wch: 10 }, { wch: 24 }, { wch: 30 }, { wch: 14 }, { wch: 10 },
+    { wch: 10 }, { wch: 20 },
+  ]
+  XLSX.utils.book_append_sheet(libro, hojaDetalle, 'Detalle')
+  XLSX.writeFile(libro, `reporte-docente-${new Date().toISOString().slice(0, 10)}.xlsx`)
 }
 async function cargar() {
   cargando.value = true

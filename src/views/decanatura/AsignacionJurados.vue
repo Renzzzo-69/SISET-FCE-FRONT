@@ -79,6 +79,14 @@ onMounted(cargarListado)
 
 <template>
   <div class="max-w-container-max-width mx-auto">
+    <button
+      type="button"
+      class="mb-5 inline-flex items-center gap-2 font-bold text-primary hover:underline"
+      @click="router.push({ name: 'decanatura' })"
+    >
+      <span class="material-symbols-outlined">arrow_back</span>
+      Volver al panel principal
+    </button>
     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-3 mb-8">
       <div><h2 class="font-headline-lg text-headline-lg text-primary mb-1">Asignación de Jurados - Expedientes Aptos</h2><p class="text-on-surface-variant">Solo se muestran expedientes con conformidad técnica emitida.</p></div>
     </div>

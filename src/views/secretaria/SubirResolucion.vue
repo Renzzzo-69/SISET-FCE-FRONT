@@ -2,17 +2,16 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
+import PlazosExpediente from '@/components/PlazosExpediente.vue'
 
 type Tipo = { codigo: string; nombre: string; requiere_expediente: boolean }
 type Integrante = { id_docente: number; nombre: string; cargo: string }
-type Docente = { id_docente: number; nombre: string }
 type Expediente = { id_expediente: number; codigo: string; tesista: string; estado_codigo: string; etapa_codigo: string; tipos_disponibles: string[]; id_designacion_propuesta: number | null; jurados: Integrante[]; asesores: Integrante[] }
 
 const router = useRouter()
 const route = useRoute()
 const tipos = ref<Tipo[]>([])
 const expedientes = ref<Expediente[]>([])
-const docentes = ref<Docente[]>([])
 const tipo = ref('designacion_jurados')
 const idExpediente = ref<number | null>(null)
 const asunto = ref('')
@@ -23,8 +22,6 @@ const cargando = ref(true)
 const guardando = ref(false)
 const error = ref('')
 const origen = ref<'oficio' | 'externo'>('oficio')
-const idSaliente = ref<number | null>(null)
-const idEntrante = ref<number | null>(null)
 
 const tipoSeleccionado = computed(() => tipos.value.find((item) => item.codigo === tipo.value))
 const expediente = computed(() => expedientes.value.find((item) => item.id_expediente === idExpediente.value))
@@ -35,11 +32,6 @@ const expedientesDisponibles = computed(() => {
 })
 const esDesignacionJurados = computed(() => tipo.value === 'designacion_jurados')
 const esCambio = computed(() => ['cambio_jurado', 'cambio_asesor'].includes(tipo.value))
-const integrantesActuales = computed(() => tipo.value === 'cambio_jurado' ? (expediente.value?.jurados ?? []) : (expediente.value?.asesores ?? []))
-const docentesDisponibles = computed(() => {
-  const ocupados = new Set([...(expediente.value?.jurados ?? []), ...(expediente.value?.asesores ?? [])].map((item) => item.id_docente))
-  return docentes.value.filter((item) => !ocupados.has(item.id_docente))
-})
 const textosTipo: Record<string, { titulo: string; ayuda: string }> = {
   designacion_jurados: {
     titulo: 'Resolución de designación de jurados',
@@ -67,11 +59,8 @@ const ayudaProyecto = computed(() => textosTipo[tipo.value]?.ayuda ?? 'Seleccion
 
 watch(tipo, () => {
   idExpediente.value = null
-  idSaliente.value = null
-  idEntrante.value = null
   error.value = ''
 })
-watch(idExpediente, () => { idSaliente.value = null; idEntrante.value = null })
 
 async function cargar() {
   try {
@@ -80,7 +69,6 @@ async function cargar() {
       ['designacion_jurados', 'aprobacion_proyecto', 'cambio_jurado', 'cambio_asesor', 'anulacion_proyecto'].includes(item.codigo),
     )
     expedientes.value = data.expedientes
-    docentes.value = data.docentes ?? []
     const tipoSolicitado = String(route.query.tipo ?? '')
     const expedienteSolicitado = Number(route.query.expediente ?? 0)
     if (tipos.value.some((item) => item.codigo === tipoSolicitado)) tipo.value = tipoSolicitado
@@ -116,11 +104,6 @@ async function guardar() {
     error.value = 'Este expediente todavía no tiene una terna aprobada por Decanatura y derivada a Secretaría Académica.'
     return
   }
-  if (esCambio.value && (!idSaliente.value || !idEntrante.value)) {
-    error.value = 'Seleccione al integrante que sale y al docente que ingresará.'
-    return
-  }
-
   guardando.value = true
   error.value = ''
   try {
@@ -135,8 +118,6 @@ async function guardar() {
     form.append('archivo_pdf', archivo.value)
     if (esCambio.value) {
       form.append('origen', origen.value)
-      form.append('id_saliente', String(idSaliente.value))
-      form.append('id_entrante', String(idEntrante.value))
     }
     if (esDesignacionJurados.value && expediente.value?.id_designacion_propuesta) {
       form.append('id_designacion', String(expediente.value.id_designacion_propuesta))
@@ -190,29 +171,15 @@ onMounted(cargar)
 
         <div v-if="esCambio" class="rounded-xl border border-outline-variant/40 bg-surface-container-low p-4 sm:p-5">
           <h4 class="mb-4 font-bold text-primary">Reemplazo autorizado por la resolución</h4>
-          <div class="grid gap-5 md:grid-cols-3">
+          <div class="max-w-sm">
             <div class="space-y-2">
               <label class="text-xs uppercase tracking-wider text-outline">Origen</label>
               <select v-model="origen" class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3">
                 <option value="oficio">De oficio</option><option value="externo">Solicitud externa</option>
               </select>
             </div>
-            <div class="space-y-2">
-              <label class="text-xs uppercase tracking-wider text-outline">Integrante que sale</label>
-              <select v-model="idSaliente" :disabled="!idExpediente" class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 disabled:opacity-50">
-                <option :value="null" disabled>Seleccione integrante</option>
-                <option v-for="item in integrantesActuales" :key="item.id_docente" :value="item.id_docente">{{ item.nombre }} — {{ item.cargo }}</option>
-              </select>
-            </div>
-            <div class="space-y-2">
-              <label class="text-xs uppercase tracking-wider text-outline">Docente que ingresa</label>
-              <select v-model="idEntrante" :disabled="!idExpediente" class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 disabled:opacity-50">
-                <option :value="null" disabled>Seleccione reemplazante</option>
-                <option v-for="item in docentesDisponibles" :key="item.id_docente" :value="item.id_docente">{{ item.nombre }}</option>
-              </select>
-            </div>
           </div>
-          <p class="mt-3 text-sm text-on-surface-variant">Secretaría solo registra la autorización. Decanatura ejecutará el reemplazo posteriormente y conservará el cargo del integrante saliente.</p>
+          <p class="mt-3 text-sm text-on-surface-variant">Secretaría registra la resolución y su origen. Decanatura revisará el documento y seleccionará al integrante saliente y al reemplazante antes de ejecutar el cambio.</p>
         </div>
 
         <div class="grid gap-6 md:grid-cols-2">
@@ -230,5 +197,6 @@ onMounted(cargar)
         <button :disabled="guardando || cargando" class="rounded-xl bg-primary-container px-10 py-3 font-bold text-white disabled:opacity-50">{{ guardando ? 'Guardando...' : 'Registrar resolución' }}</button>
       </div>
     </form>
+    <PlazosExpediente v-if="idExpediente" :expediente="idExpediente" solo-lectura />
   </div>
 </template>

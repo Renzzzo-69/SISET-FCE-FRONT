@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import api from '@/services/api'
+import api, { verDocumentoPrivado } from '@/services/api'
 
 type Resolucion = {
   id: number
@@ -23,9 +23,11 @@ const cargando = ref(true)
 const error = ref('')
 const busqueda = ref('')
 const tipoFiltro = ref('')
+const paginaActual = ref(1)
+const filasPorPagina = 15
 const metricas = ref({ total: 0, emitidas_mes: 0, vigentes: 0 })
 const resoluciones = ref<Resolucion[]>([])
-const visibles = computed(() => {
+const filtradas = computed(() => {
   const texto = busqueda.value.trim().toLocaleLowerCase('es')
   return resoluciones.value.filter(
     (r) =>
@@ -36,16 +38,39 @@ const visibles = computed(() => {
           .includes(texto)),
   )
 })
+const totalPaginas = computed(() => Math.max(1, Math.ceil(filtradas.value.length / filasPorPagina)))
+const visibles = computed(() => {
+  const inicio = (paginaActual.value - 1) * filasPorPagina
+  return filtradas.value.slice(inicio, inicio + filasPorPagina)
+})
+const rangoInicio = computed(() => filtradas.value.length ? (paginaActual.value - 1) * filasPorPagina + 1 : 0)
+const rangoFin = computed(() => Math.min(paginaActual.value * filasPorPagina, filtradas.value.length))
+const paginasVisibles = computed(() => {
+  const inicio = Math.max(1, Math.min(paginaActual.value - 2, totalPaginas.value - 4))
+  const fin = Math.min(totalPaginas.value, inicio + 4)
+  return Array.from({ length: fin - inicio + 1 }, (_, indice) => inicio + indice)
+})
 const tipos = computed(() => [...new Set(resoluciones.value.map((r) => r.tipo))])
 function claseTipo(tipo: string) {
   if (tipo.includes('jurado')) return 'bg-tertiary-fixed text-on-tertiary-fixed-variant'
   if (tipo.includes('proyecto')) return 'bg-secondary-container text-on-secondary-container'
   return 'bg-primary-fixed text-on-primary-fixed-variant'
 }
-function urlArchivo(ruta: string) {
-  if (/^https?:\/\//.test(ruta)) return ruta
-  const base = String(import.meta.env.VITE_API_URL ?? '').replace(/\/api\/?$/, '')
-  return `${base}${ruta.startsWith('/') ? '' : '/'}${ruta}`
+function irAPagina(evento: Event) {
+  const entrada = evento.target as HTMLInputElement
+  if (entrada.value === '') return
+  const numero = Number.parseInt(entrada.value, 10)
+  const pagina = Number.isFinite(numero) ? Math.min(totalPaginas.value, Math.max(1, numero)) : 1
+  paginaActual.value = pagina
+  entrada.value = String(pagina)
+}
+async function visualizar(resolucion: Resolucion) {
+  error.value = ''
+  try {
+    await verDocumentoPrivado(`/api/secretaria/resoluciones/${resolucion.id}/documento`)
+  } catch (e: any) {
+    error.value = e?.message ?? 'No se pudo visualizar la resolución.'
+  }
 }
 async function cargar() {
   cargando.value = true
@@ -60,6 +85,8 @@ async function cargar() {
     cargando.value = false
   }
 }
+watch([busqueda, tipoFiltro], () => { paginaActual.value = 1 })
+watch(totalPaginas, (total) => { if (paginaActual.value > total) paginaActual.value = total })
 onMounted(cargar)
 </script>
 
@@ -97,9 +124,7 @@ onMounted(cargar)
     </div>
     <div class="flex flex-col md:flex-row gap-4 items-center justify-between mb-8">
       <div class="relative w-full md:w-1/2 group">
-        <span
-          class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline"
-          >search</span
+        <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">search</span
         ><input
           v-model="busqueda"
           class="w-full pl-12 pr-4 py-3 bg-surface-container-lowest border border-outline-variant/30 rounded-full focus:ring-2 focus:ring-primary/20 outline-none"
@@ -129,13 +154,13 @@ onMounted(cargar)
       >
         <h4 class="font-bold text-primary">Bandeja de Resoluciones</h4>
         <span class="text-xs text-on-surface-variant"
-          >Mostrando {{ visibles.length }} de {{ metricas.total }}</span
+          >Mostrando {{ rangoInicio }}–{{ rangoFin }} de {{ filtradas.length }}</span
         >
       </div>
       <div v-if="cargando" class="p-8 text-center text-on-surface-variant">
         Cargando resoluciones...
       </div>
-      <div v-else-if="!visibles.length" class="p-8 text-center text-on-surface-variant">
+      <div v-else-if="!filtradas.length" class="p-8 text-center text-on-surface-variant">
         No hay resoluciones para mostrar.
       </div>
       <div v-else class="overflow-x-auto">
@@ -176,13 +201,12 @@ onMounted(cargar)
               </td>
               <td class="px-6 py-4">
                 <div class="flex justify-center gap-2">
-                  <a
-                    :href="urlArchivo(r.archivo)"
-                    target="_blank"
-                    rel="noopener"
+                  <button
+                    type="button"
                     class="p-2 text-primary hover:bg-primary-fixed rounded-lg"
                     title="Visualizar"
-                    ><span class="material-symbols-outlined text-[20px]">visibility</span></a
+                    @click="visualizar(r)"
+                    ><span class="material-symbols-outlined text-[20px]">visibility</span></button
                   ><button
                     v-if="r.estado === 'vigente'"
                     class="p-2 text-on-surface-variant hover:bg-surface-container-high rounded-lg"
@@ -199,6 +223,46 @@ onMounted(cargar)
           </tbody>
         </table>
       </div>
+      <div
+        v-if="!cargando && filtradas.length"
+        class="flex flex-col gap-3 border-t border-outline-variant/30 bg-surface-container-low/30 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p class="text-xs text-on-surface-variant">
+          Página {{ paginaActual }} de {{ totalPaginas }} · 15 resoluciones por página
+        </p>
+        <nav class="flex flex-wrap items-center justify-center gap-1" aria-label="Paginación de resoluciones">
+          <button type="button" class="boton-pagina px-3" :disabled="paginaActual === 1" @click="paginaActual--">
+            <span class="material-symbols-outlined text-[18px]">chevron_left</span><span>Anterior</span>
+          </button>
+          <button v-for="pagina in paginasVisibles" :key="pagina" type="button" class="boton-pagina w-10" :class="{ 'pagina-activa': pagina === paginaActual }" :aria-current="pagina === paginaActual ? 'page' : undefined" @click="paginaActual = pagina">{{ pagina }}</button>
+          <button type="button" class="boton-pagina px-3" :disabled="paginaActual === totalPaginas" @click="paginaActual++">
+            <span>Siguiente</span><span class="material-symbols-outlined text-[18px]">chevron_right</span>
+          </button>
+          <label class="ml-2 flex items-center gap-2 text-xs font-semibold text-on-surface-variant">
+            Ir a página
+            <input
+              type="number"
+              class="h-[38px] w-16 rounded-lg border border-outline-variant/60 bg-white px-2 text-center text-sm font-bold text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+              :value="paginaActual"
+              min="1"
+              :max="totalPaginas"
+              step="1"
+              inputmode="numeric"
+              :aria-label="`Ir a una página entre 1 y ${totalPaginas}`"
+              @input="irAPagina"
+              @blur="irAPagina"
+            />
+            <span>de {{ totalPaginas }}</span>
+          </label>
+        </nav>
+      </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.boton-pagina { display:inline-flex; min-height:38px; align-items:center; justify-content:center; gap:4px; border:1px solid rgb(197 198 209 / .55); border-radius:9px; background:white; color:#283a70; font-size:12px; font-weight:700; transition:background-color 150ms,color 150ms,border-color 150ms; }
+.boton-pagina:hover:not(:disabled) { border-color:#283a70; background:#eef2ff; }
+.boton-pagina:disabled { cursor:not-allowed; opacity:.4; }
+.boton-pagina.pagina-activa { border-color:#283a70; background:#283a70; color:white; }
+</style>

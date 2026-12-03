@@ -36,6 +36,7 @@ type Propuesta = {
   fecha_propuesta: string
   fecha_revision: string | null
   id_resolucion: number | null
+  archivo_propuesta: string | null
   resolucion: { numero: string; fecha: string; archivo: string } | null
   jurados: { id_docente: number; cargo: string }[]
 }
@@ -334,7 +335,8 @@ onMounted(() => {
           </p>
         </div>
       </div>
-      <div v-else class="p-card-padding text-center text-on-surface-variant">
+
+      <div v-if="!expedienteSeleccionado" class="p-card-padding text-center text-on-surface-variant">
         No hay un expediente activo para mostrar.
       </div>
     </div>
@@ -361,9 +363,17 @@ onMounted(() => {
             </p>
           </div>
         </div>
-        <div v-if="esDesignacionFinal" class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button
-            v-if="propuesta?.resolucion"
+            v-if="propuesta?.archivo_propuesta"
+            type="button"
+            class="inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2 text-sm font-bold text-primary hover:bg-primary/5"
+            @click="verDocumentoPrivado(propuesta.archivo_propuesta)"
+          >
+            <span class="material-symbols-outlined !text-lg">description</span>Ver propuesta de UDI
+          </button>
+          <button
+            v-if="esDesignacionFinal && propuesta?.resolucion"
             type="button"
             class="inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2 text-sm font-bold text-primary hover:bg-primary/5"
             @click="verDocumentoPrivado(propuesta.resolucion.archivo)"
@@ -371,12 +381,13 @@ onMounted(() => {
             <span class="material-symbols-outlined !text-lg">visibility</span>Ver resolución
           </button>
           <span
+            v-if="esDesignacionFinal"
             class="rounded-full bg-secondary-container px-3 py-1 text-xs font-bold text-on-secondary-container"
             >Resolución {{ propuesta?.resolucion?.numero ?? 'registrada' }}</span
           >
         </div>
         <span
-          v-else-if="propuesta"
+          v-if="propuesta && !esDesignacionFinal"
           class="rounded-full bg-warning-container px-3 py-1 text-xs font-bold text-on-warning-container"
           >Pendiente de derivación</span
         >

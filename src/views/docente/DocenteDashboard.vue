@@ -21,6 +21,11 @@ type Notificacion = {
   nivel: 'urgente' | 'proximo' | 'aldia'
   tesista: string
   fecha: string
+  plazo: {
+    nombre: string
+    dias_habiles_restantes: number
+    vencimiento: string
+  } | null
 }
 type Respuesta = {
   docente: { id: number; nombre: string; celular: string; correo: string }
@@ -144,6 +149,13 @@ function abrir(n: Notificacion) {
           : 'docente-asesor-proyectos-detalle',
     params: { id: n.id_expediente },
   })
+}
+function textoRestante(n: Notificacion) {
+  if (!n.plazo) return 'Sin plazo individual asignado'
+  const dias = n.plazo.dias_habiles_restantes
+  if (dias < 0) return `Vencido hace ${Math.abs(dias)} ${Math.abs(dias) === 1 ? 'día hábil' : 'días hábiles'}`
+  if (dias === 0) return 'Vence hoy'
+  return `Falta${dias === 1 ? '' : 'n'} ${dias} ${dias === 1 ? 'día hábil' : 'días hábiles'}`
 }
 async function cargar() {
   cargando.value = true
@@ -289,6 +301,13 @@ onMounted(cargar)
                     <span>{{ n.tesista }}</span
                     ><span class="capitalize">Como {{ n.responsabilidad }}</span
                     ><span>{{ new Date(n.fecha).toLocaleDateString('es-PE') }}</span>
+                  </div>
+                  <div v-if="n.plazo" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <strong class="text-label-md" :class="nivel(n.nivel).texto">{{ textoRestante(n) }}</strong>
+                    <span class="text-label-sm text-on-surface-variant">{{ n.plazo.nombre }}</span>
+                    <span class="text-label-sm text-on-surface-variant">
+                      Vence: {{ new Date(n.plazo.vencimiento).toLocaleDateString('es-PE') }}
+                    </span>
                   </div>
                 </div>
                 <div

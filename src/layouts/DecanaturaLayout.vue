@@ -16,7 +16,7 @@ const tituloModulo = computed(() =>
   route.path.startsWith('/secretaria') ? 'Secretaría Académica' : 'Decanatura',
 )
 const esVistaAnchaDecanatura = computed(() =>
-  ['decanatura', 'decanatura-dev', 'decanatura-documentos'].includes(String(route.name)),
+  ['decanatura', 'decanatura-dev', 'decanatura-documentos', 'decanatura-reportes', 'decanatura-casos-particulares'].includes(String(route.name)),
 )
 const rutaNotificaciones = computed(() =>
   route.path.startsWith('/secretaria') ? 'secretaria-notificaciones' : 'decanatura-notificaciones',

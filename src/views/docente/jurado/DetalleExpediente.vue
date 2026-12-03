@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import api, { descargarDocumentoPrivado, verDocumentoPrivado } from '@/services/api'
+import PlazosExpediente from '@/components/PlazosExpediente.vue'
 
 type Persona = { nombre: string; correo: string | null; celular: string | null }
 type Jurado = Persona & {
@@ -17,6 +18,7 @@ type Jurado = Persona & {
     fecha_revision: string
     observaciones: { nombre: string; archivo: string } | null
     levantamiento: { nombre: string; fecha: string | null; archivo: string } | null
+    proyecto_corregido: { nombre: string; fecha: string | null; archivo: string } | null
   }>
 }
 type Detalle = {
@@ -62,6 +64,8 @@ const mostrarAprobacion = ref(false)
 const mostrarObservacionEnviada = ref(false)
 const archivoObservaciones = ref<File | null>(null)
 const errorObservaciones = ref('')
+const errorAprobacion = ref('')
+const aprobacionExitosa = ref('')
 const aviso = ref('')
 const label = computed(() => (props.kind === 'proyecto' ? 'Proyecto' : 'Tesis'))
 const aprobada = computed(() => props.status === 'aprobada')
@@ -124,6 +128,7 @@ async function registrarEvaluacion(veredicto: 'Aprobado' | 'Observado') {
   procesando.value = true
   aviso.value = ''
   errorObservaciones.value = ''
+  errorAprobacion.value = ''
   try {
     const payload = new FormData()
     payload.append('veredicto', veredicto)
@@ -140,14 +145,18 @@ async function registrarEvaluacion(veredicto: 'Aprobado' | 'Observado') {
     archivoObservaciones.value = null
     if (veredicto === 'Observado') mostrarObservacionEnviada.value = true
     await cargar()
-    aviso.value = data.message
+    if (veredicto === 'Aprobado' && data.aprobado_por_terna) {
+      aprobacionExitosa.value = data.message
+    } else {
+      aviso.value = data.message
+    }
   } catch (e: any) {
     const errores = Object.values(e.response?.data?.errors ?? {}).flat().join(' ')
     const mensaje = e.code === 'ECONNABORTED'
       ? 'El servidor tardó demasiado en responder. Verifique la conexión con la base de datos e inténtelo nuevamente.'
       : e.response?.data?.message || errores || e.message || 'No se pudo registrar la evaluación.'
     if (veredicto === 'Observado') errorObservaciones.value = mensaje
-    else aviso.value = mensaje
+    else errorAprobacion.value = mensaje
   } finally {
     procesando.value = false
   }
@@ -159,6 +168,21 @@ function abrirObservaciones() {
   errorObservaciones.value = ''
   aviso.value = ''
   mostrarObservaciones.value = true
+}
+
+function abrirAprobacion() {
+  errorAprobacion.value = ''
+  aviso.value = ''
+  mostrarAprobacion.value = true
+}
+
+async function cerrarAprobacionExitosa() {
+  aprobacionExitosa.value = ''
+  await router.push({
+    name: props.kind === 'proyecto'
+      ? 'docente-jurado-proyectos-aprobados'
+      : 'docente-jurado-tesis-aprobadas',
+  })
 }
 
 function seleccionarArchivo(event: Event) {
@@ -236,6 +260,8 @@ watch(() => [props.id, props.kind, props.responsibility], cargar, { immediate: t
             >
           </div>
         </div>
+
+        <PlazosExpediente :expediente="props.id" solo-lectura />
 
         <article
           class="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 sm:p-8 shadow-sm overflow-x-auto"
@@ -444,11 +470,20 @@ watch(() => [props.id, props.kind, props.responsibility], cargar, { immediate: t
                       <span class="flex items-center gap-2"><span class="material-symbols-outlined !text-xl">download</span>Descargar observaciones levantadas</span>
                       <span class="material-symbols-outlined !text-lg">download</span>
                     </button>
+                    <button
+                      v-if="ronda.proyecto_corregido"
+                      type="button"
+                      class="flex w-full items-center justify-between rounded-lg bg-primary/10 px-3 py-2.5 text-left text-sm font-bold text-primary transition hover:bg-primary/15"
+                      @click="descargarDocumentoRonda(ronda.proyecto_corregido.archivo, ronda.proyecto_corregido.nombre)"
+                    >
+                      <span class="flex items-center gap-2"><span class="material-symbols-outlined !text-xl">description</span>Descargar proyecto corregido</span>
+                      <span class="material-symbols-outlined !text-lg">download</span>
+                    </button>
                     <div
                       class="rounded-md px-3 py-2 text-center text-xs font-bold"
-                      :class="ronda.levantamiento ? 'bg-secondary text-white' : 'bg-tertiary-container text-on-tertiary-container'"
+                      :class="ronda.levantamiento && ronda.proyecto_corregido ? 'bg-secondary text-white' : 'bg-tertiary-container text-on-tertiary-container'"
                     >
-                      {{ ronda.levantamiento ? 'Corrección recibida · En revisión' : 'Esperando respuesta del tesista' }}
+                      {{ ronda.levantamiento && ronda.proyecto_corregido ? 'Corrección recibida · En revisión' : 'Esperando respuesta del tesista' }}
                     </div>
                   </div>
                 </div>
@@ -494,7 +529,7 @@ watch(() => [props.id, props.kind, props.responsibility], cargar, { immediate: t
             <button type="button" class="h-11 px-5 border border-tertiary text-tertiary rounded-lg font-bold flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50" :disabled="detalle.mi_revision?.veredicto === 'Aprobado'" @click="abrirObservaciones">
               <span class="material-symbols-outlined">edit_note</span>Realizar observaciones
             </button>
-            <button type="button" class="h-11 px-5 border-2 border-secondary text-secondary rounded-lg font-bold flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50" :disabled="procesando || detalle.mi_revision?.veredicto === 'Aprobado'" @click="mostrarAprobacion = true">
+            <button type="button" class="h-11 px-5 border-2 border-secondary text-secondary rounded-lg font-bold flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50" :disabled="procesando || detalle.mi_revision?.veredicto === 'Aprobado'" @click="abrirAprobacion">
               <span class="material-symbols-outlined">check_circle</span>{{ detalle.mi_revision?.veredicto === 'Aprobado' ? 'Informe aprobado' : 'Aprobar informe' }}
             </button>
           </template>
@@ -588,11 +623,30 @@ watch(() => [props.id, props.kind, props.responsibility], cargar, { immediate: t
               <h3 id="titulo-confirmar-aprobacion" class="font-headline-md text-on-surface">¿Seguro que desea aprobar el informe?</h3>
               <p class="text-body-md text-on-surface-variant">Esta acción confirmará su aprobación del {{ label.toLowerCase() }} y no podrá deshacerse sin intervención administrativa.</p>
             </div>
+            <div v-if="errorAprobacion" class="w-full rounded-xl border border-error/20 bg-error-container p-3 text-left text-sm font-medium text-error">
+              {{ errorAprobacion }}
+            </div>
             <div class="flex w-full flex-col gap-3 sm:flex-row">
               <button type="button" class="h-12 flex-1 rounded-xl bg-primary-container font-bold text-white transition-all hover:brightness-110 disabled:opacity-50" :disabled="procesando" @click="registrarEvaluacion('Aprobado')">{{ procesando ? 'Aprobando...' : 'Sí, estoy seguro' }}</button>
               <button type="button" class="h-12 flex-1 rounded-xl border border-outline font-bold text-on-surface-variant hover:bg-surface-variant/50" :disabled="procesando" @click="mostrarAprobacion = false">Cancelar</button>
             </div>
           </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <Teleport to="body">
+      <div v-if="aprobacionExitosa" class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="titulo-aprobacion-exitosa">
+        <div class="w-full max-w-md rounded-2xl border border-outline-variant bg-surface-container-lowest p-8 text-center shadow-2xl">
+          <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-secondary/10 text-secondary">
+            <span class="material-symbols-outlined !text-4xl">task_alt</span>
+          </div>
+          <h3 id="titulo-aprobacion-exitosa" class="mt-5 text-xl font-bold text-primary">Aprobación registrada</h3>
+          <p class="mt-3 text-sm text-on-surface-variant">{{ aprobacionExitosa }}</p>
+          <p v-if="props.kind === 'proyecto'" class="mt-3 rounded-xl bg-primary/5 p-3 text-sm text-primary">
+            El proyecto queda conservado en Proyectos aprobados. La fase de tesis se habilitará cuando Secretaría Académica registre la resolución correspondiente.
+          </p>
+          <button type="button" class="mt-6 h-11 w-full rounded-xl bg-primary font-bold text-white transition hover:bg-primary/90" @click="cerrarAprobacionExitosa">Aceptar</button>
         </div>
       </div>
     </Teleport>

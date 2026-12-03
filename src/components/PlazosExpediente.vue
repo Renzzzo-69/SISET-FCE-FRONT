@@ -4,7 +4,9 @@ import axios from 'axios'
 import api from '@/services/api'
 import { consultarPlazos, fechaPlazo, textoPlazo, type PlazoTramite } from '@/services/plazos'
 
-const props = defineProps<{ expediente: number }>()
+const props = withDefaults(defineProps<{ expediente: number; soloLectura?: boolean }>(), {
+  soloLectura: false,
+})
 const emit = defineEmits<{ registrado: [] }>()
 const plazos = ref<PlazoTramite[]>([])
 const cargando = ref(false)
@@ -112,7 +114,7 @@ watch(() => props.expediente, cargar, { immediate: true })
           <span
             >{{ p.duracion }} días {{ p.tipo_dias === 'habiles' ? 'hábiles' : 'calendario' }}</span
           >
-          <button v-if="p.puede_completar" @click="abrir(p)">Registrar actuación</button>
+          <button v-if="p.puede_completar && !props.soloLectura" @click="abrir(p)">Registrar actuación</button>
           <small v-if="p.cierre">{{ p.resultado }} · {{ p.constancia }}</small>
         </div>
       </li>

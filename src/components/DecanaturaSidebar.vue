@@ -32,29 +32,33 @@ async function cerrarSesion() {
         Menú Principal
       </div>
       <router-link
-        class="bg-primary-container text-on-primary-fixed rounded-xl flex items-center gap-3 px-4 py-3 transition-colors"
+        class="flex items-center gap-3 rounded-xl px-4 py-3 text-on-primary-container transition-all duration-200 hover:bg-white/10 hover:text-white"
         :to="{ name: 'decanatura' }"
+        exact-active-class="!bg-white/15 !text-white font-bold shadow-sm"
       >
         <span class="material-symbols-outlined">dashboard</span>
         <span class="font-label-md text-label-md">Principal</span>
       </router-link>
       <router-link
-        class="text-primary-fixed/70 hover:text-primary-fixed hover:bg-primary-container/50 flex items-center gap-3 px-4 py-3 transition-colors rounded-xl"
-        :to="{ name: 'decanatura-expedientes-pendientes' }"
-      >
-        <span class="material-symbols-outlined">inbox</span>
-        <span class="font-label-md text-label-md">Revisión de Expedientes</span>
-      </router-link>
-      <router-link
-        class="text-primary-fixed/70 hover:text-primary-fixed hover:bg-primary-container/50 flex items-center gap-3 px-4 py-3 transition-colors rounded-xl"
+        class="flex items-center gap-3 rounded-xl px-4 py-3 text-on-primary-container transition-all duration-200 hover:bg-white/10 hover:text-white"
         :to="{ name: 'decanatura-documentos' }"
+        active-class="!bg-white/15 !text-white font-bold shadow-sm"
       >
         <span class="material-symbols-outlined">description</span>
         <span class="font-label-md text-label-md">Formatos Oficiales</span>
       </router-link>
       <router-link
-        class="text-primary-fixed/70 hover:text-primary-fixed hover:bg-primary-container/50 flex items-center gap-3 px-4 py-3 transition-colors rounded-xl"
+        class="flex items-center gap-3 rounded-xl px-4 py-3 text-on-primary-container transition-all duration-200 hover:bg-white/10 hover:text-white"
+        :to="{ name: 'decanatura-reportes' }"
+        active-class="!bg-white/15 !text-white font-bold shadow-sm"
+      >
+        <span class="material-symbols-outlined">analytics</span>
+        <span class="font-label-md text-label-md">Reportes</span>
+      </router-link>
+      <router-link
+        class="flex items-center gap-3 rounded-xl px-4 py-3 text-on-primary-container transition-all duration-200 hover:bg-white/10 hover:text-white"
         :to="{ name: 'decanatura-configuracion' }"
+        active-class="!bg-white/15 !text-white font-bold shadow-sm"
       >
         <span class="material-symbols-outlined">settings</span>
         <span class="font-label-md text-label-md">Configuración</span>

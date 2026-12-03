@@ -12,6 +12,7 @@ interface MetricasDashboard {
   recien_recibidos: number
   devueltos_udi: number
   listos_para_jurados: number
+  casos_particulares: number
 }
 
 interface ExpedienteBandeja {
@@ -45,6 +46,7 @@ const metricas = ref<MetricasDashboard>({
   recien_recibidos: 0,
   devueltos_udi: 0,
   listos_para_jurados: 0,
+  casos_particulares: 0,
 })
 const recienRecibidos = ref<ExpedienteBandeja[]>([])
 const devueltosUdi = ref<ExpedienteBandeja[]>([])
@@ -85,17 +87,25 @@ function designarJurados(id: number) {
   router.push({ name: 'decanatura-asignacion-individual', params: { id } })
 }
 
+
 onMounted(cargarDashboard)
 </script>
 
 <template>
   <section class="space-y-6">
-    <header>
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
       <p class="text-sm font-bold uppercase tracking-wider text-secondary">Panel de trabajo</p>
       <h1 class="mt-1 text-2xl font-bold text-primary sm:text-3xl">Decanatura</h1>
       <p class="mt-1 text-on-surface-variant">
         Expedientes separados según su procedencia y el siguiente paso del flujo.
       </p>
+      </div>
+      <button type="button" class="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2.5 font-bold text-amber-800 transition hover:bg-amber-100" @click="router.push({ name: 'decanatura-casos-particulares' })">
+        <span class="material-symbols-outlined">swap_horiz</span>
+        Casos particulares
+        <span class="rounded-full bg-amber-600 px-2 py-0.5 text-xs text-white">{{ metricas.casos_particulares }}</span>
+      </button>
     </header>
 
     <div v-if="error" class="rounded-xl border border-error/30 bg-error-container px-4 py-3 text-on-error-container">
@@ -225,6 +235,9 @@ onMounted(cargarDashboard)
             </div>
           </li>
         </ul>
+        <footer class="border-t border-outline-variant/25 bg-surface-container-low p-4 text-right">
+          <button type="button" class="font-bold text-secondary hover:underline" @click="router.push({ name: 'decanatura-expedientes-pendientes', query: { bandeja: 'udi' } })">Ver toda la bandeja →</button>
+        </footer>
       </article>
 
       <article class="overflow-hidden rounded-2xl border border-tertiary/25 bg-surface-container-lowest shadow-sm">
@@ -268,7 +281,11 @@ onMounted(cargarDashboard)
             </div>
           </li>
         </ul>
+        <footer class="border-t border-outline-variant/25 bg-surface-container-low p-4 text-right">
+          <button type="button" class="font-bold text-tertiary hover:underline" @click="router.push({ name: 'decanatura-expedientes-pendientes', query: { bandeja: 'jurados' } })">Ver toda la bandeja →</button>
+        </footer>
       </article>
     </div>
   </section>
+
 </template>

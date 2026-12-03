@@ -83,10 +83,11 @@ export const useAuthStore = defineStore('auth', () => {
     restaurando.value = true
 
     try {
-      const { data } = await api.get<MeResponse>('/me', { timeout: 20000 })
+      const { data } = await api.get<MeResponse>('/me', { timeout: 8000 })
       usuario.value = data.usuario
       return true
     } catch {
+      limpiarSesion()
       return false
     } finally {
       restaurando.value = false
