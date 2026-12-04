@@ -88,6 +88,8 @@ function seleccionarArchivo(event: Event) {
 }
 
 async function guardar() {
+  if (guardando.value) return
+
   if (!idExpediente.value || !numero.value || !fecha.value || !archivo.value) {
     error.value = 'Seleccione el proyecto, complete los datos de la resolución y adjunte el PDF.'
     return

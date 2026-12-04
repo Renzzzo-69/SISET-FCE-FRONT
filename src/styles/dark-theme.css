@@ -1,0 +1,444 @@
+/*
+ * Tema oscuro compartido por todos los módulos autenticados de SISET-FCE.
+ * El alcance deliberadamente comienza en .siset-authenticated para no alterar
+ * la pantalla de inicio de sesión, que conserva su diseño independiente.
+ */
+.dark .siset-authenticated {
+  --siset-color-primary: #a9c1ff;
+  --siset-color-primary-container: #294783;
+  --siset-color-secondary: #58ddc0;
+  --siset-color-secondary-container: #164f48;
+  --siset-color-background: #070d19;
+  --siset-color-surface: #101a2b;
+  --siset-color-surface-muted: #162238;
+  --siset-color-text: #edf2ff;
+  --siset-color-text-muted: #afbdd4;
+  --siset-color-border: #32435f;
+  --siset-color-border-strong: #7185a6;
+  --siset-color-success: #5ee1c3;
+  --siset-color-success-container: #123f3a;
+  --siset-color-warning: #ffd477;
+  --siset-color-warning-container: #4a3512;
+  --siset-color-error: #ffaaa6;
+  --siset-color-error-container: #50242b;
+  --siset-dark-bg: #070d19;
+  --siset-dark-surface: #101a2b;
+  --siset-dark-surface-raised: #152238;
+  --siset-dark-surface-soft: #1b2941;
+  --siset-dark-border: #2d3d58;
+  --siset-dark-border-soft: #24334c;
+  --siset-dark-text: #edf2ff;
+  --siset-dark-muted: #aebbd0;
+  color-scheme: dark;
+  color: var(--siset-dark-text);
+  background-color: var(--siset-dark-bg);
+}
+
+/* Estructura común: fondo, cabecera, pie y navegación. */
+.dark .siset-authenticated.siset-shell,
+.dark .siset-authenticated .siset-workspace,
+.dark .siset-authenticated .siset-content,
+.dark .siset-authenticated > main {
+  color: var(--siset-dark-text);
+  background-color: var(--siset-dark-bg) !important;
+  background-image:
+    radial-gradient(circle at 88% 0%, rgb(70 111 198 / 13%), transparent 31rem),
+    radial-gradient(circle at 8% 100%, rgb(37 187 157 / 8%), transparent 28rem);
+  background-attachment: fixed;
+}
+
+.dark .siset-authenticated .siset-header,
+.dark .siset-authenticated > header {
+  color: var(--siset-dark-text);
+  border-color: var(--siset-dark-border-soft) !important;
+  background: rgb(12 21 37 / 91%) !important;
+  box-shadow: 0 10px 35px rgb(0 0 0 / 18%);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+
+.dark .siset-authenticated .siset-sidebar,
+.dark .siset-authenticated > aside,
+.dark .siset-authenticated aside.bg-primary {
+  background: linear-gradient(165deg, #223b73 0%, #0d1c3b 42%, #071226 100%) !important;
+  box-shadow: 12px 0 42px rgb(0 0 0 / 28%);
+}
+
+.dark .siset-authenticated .siset-footer {
+  color: var(--siset-dark-muted);
+  border-color: var(--siset-dark-border-soft);
+  background: #0b1424;
+}
+
+.dark .siset-authenticated .siset-footer strong,
+.dark .siset-authenticated .module-heading strong,
+.dark .siset-authenticated .account-email {
+  color: var(--siset-dark-text);
+}
+
+.dark .siset-authenticated .module-heading > span,
+.dark .siset-authenticated .account-details,
+.dark .siset-authenticated .session-label {
+  color: var(--siset-dark-muted);
+}
+
+.dark .siset-authenticated .account,
+.dark .siset-authenticated .header-stage {
+  border-color: var(--siset-dark-border-soft) !important;
+}
+
+.dark .siset-authenticated .account-avatar {
+  color: #cbd9ff;
+  border-color: #405376;
+  background: #1b2a45;
+}
+
+.dark .siset-authenticated .icon-button:hover {
+  color: #dbe5ff;
+  background: #1b2a43;
+}
+
+/* Superficies Tailwind usadas por Decanatura, Secretaría y Docente. */
+.dark .siset-authenticated .bg-white {
+  color: var(--siset-dark-text) !important;
+  background-color: var(--siset-dark-surface) !important;
+}
+
+.dark .siset-authenticated :is(.bg-slate-50, .bg-gray-50, .bg-zinc-50) {
+  background-color: var(--siset-dark-surface-raised) !important;
+}
+
+.dark .siset-authenticated :is(.bg-slate-100, .bg-gray-100, .bg-zinc-100) {
+  background-color: var(--siset-dark-surface-soft) !important;
+}
+
+.dark .siset-authenticated :is(.text-slate-900, .text-gray-900, .text-zinc-900) {
+  color: var(--siset-dark-text) !important;
+}
+
+.dark .siset-authenticated :is(.text-slate-800, .text-slate-700, .text-gray-800, .text-gray-700) {
+  color: #d4def0 !important;
+}
+
+.dark .siset-authenticated :is(.text-slate-600, .text-slate-500, .text-gray-600, .text-gray-500) {
+  color: var(--siset-dark-muted) !important;
+}
+
+.dark .siset-authenticated :is(.border-slate-200, .border-slate-300, .border-gray-200, .border-gray-300) {
+  border-color: var(--siset-dark-border) !important;
+}
+
+/* Componentes heredados con estilos claros fijos. */
+.dark .siset-authenticated :is(
+    .card,
+    .format-card,
+    .metric-card,
+    .session-card,
+    .attention-item,
+    .activity-section,
+    .jury-column,
+    .jury-round,
+    .listado,
+    .surface,
+    .ready-card,
+    .ready-empty,
+    .ready-error,
+    .panel,
+    .toolbar,
+    .filters,
+    .filter-panel,
+    .section-navigation,
+    .stats article,
+    .empty,
+    .panel-empty,
+    .calendar-card,
+    .modal-card,
+    .dialog-card,
+    .notice-dialog
+  ) {
+  color: var(--siset-dark-text) !important;
+  border-color: var(--siset-dark-border) !important;
+  background-color: var(--siset-dark-surface) !important;
+  box-shadow:
+    0 14px 36px rgb(0 0 0 / 20%),
+    inset 0 1px 0 rgb(255 255 255 / 2.5%) !important;
+}
+
+.dark .siset-authenticated :is(.filters, .filter-panel, .section-navigation, .toolbar) {
+  background-color: var(--siset-dark-surface-raised) !important;
+}
+
+/* Subsuperficies frecuentes de Tesista y UDI. */
+.dark .siset-authenticated :is(
+    .advisor-card header,
+    .advisor-card footer,
+    .advisor-summary,
+    .member-empty,
+    .member-avatar,
+    .cargo,
+    .calendar-toolbar,
+    .calendar-days button:hover,
+    .month-controls button:hover,
+    .agenda-list header,
+    .timeline-card,
+    .previous-attempts,
+    .revision-summary,
+    .notification-detail,
+    .notification-actions,
+    .observation-text,
+    .correction-panel,
+    .drop-zone,
+    .attempts > div,
+    .readonly-badge,
+    .profile-field,
+    .summary-box,
+    .document-row,
+    .code,
+    .card-heading,
+    .progress-track,
+    .similarity-track,
+    .empty-icon
+  ) {
+  color: var(--siset-dark-text) !important;
+  border-color: var(--siset-dark-border-soft) !important;
+  background-color: var(--siset-dark-surface-raised) !important;
+}
+
+.dark .siset-authenticated :is(
+    .category,
+    .badge.inactive,
+    .status-label,
+    .tab-count,
+    .event-label
+  ) {
+  color: #bdc9dc !important;
+  border-color: #3b4d69 !important;
+  background-color: #21304a !important;
+}
+
+.dark .siset-authenticated :is(.notification-card, .task-row, .quick-link) {
+  border-color: var(--siset-dark-border-soft) !important;
+}
+
+.dark .siset-authenticated :is(.notification-card, .task-row, .quick-link):hover {
+  background-color: var(--siset-dark-surface-raised) !important;
+}
+
+.dark .siset-authenticated :is(.timeline-line, .progress-track, .similarity-track) {
+  background-color: #30415c !important;
+}
+
+.dark .siset-authenticated :is(.welcome-panel, .intro) {
+  border-color: #38517b !important;
+  background: linear-gradient(135deg, #172b52, #11223f 56%, #12332f) !important;
+}
+
+.dark .siset-authenticated :is(.metadata, .jury-heading, .table-heading, .table-footer, .pagination) {
+  border-color: var(--siset-dark-border-soft) !important;
+  background-color: var(--siset-dark-surface-raised) !important;
+}
+
+/* Formularios y controles nativos. */
+.dark .siset-authenticated :is(input, select, textarea) {
+  color: var(--siset-dark-text) !important;
+  border-color: #3a4d6c !important;
+  background-color: #111d31 !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 2%);
+}
+
+.dark .siset-authenticated :is(
+    button:not(.primary):not(.destructive):not([class*='bg-primary']):not([class*='bg-secondary']):not([class*='bg-red']):not([class*='bg-emerald']),
+    .button.secondary,
+    .downloads button,
+    .table-footer button,
+    .boton-pagina
+  ) {
+  border-color: #3a4d6c;
+}
+
+.dark .siset-authenticated :is(input, textarea)::placeholder {
+  color: #8392ab !important;
+}
+
+.dark .siset-authenticated :is(input, select, textarea):focus {
+  border-color: #88a9ff !important;
+  box-shadow: 0 0 0 3px rgb(126 164 255 / 14%) !important;
+}
+
+.dark .siset-authenticated input:disabled,
+.dark .siset-authenticated select:disabled,
+.dark .siset-authenticated textarea:disabled {
+  color: #7f8ca2 !important;
+  background-color: #0d1728 !important;
+}
+
+.dark .siset-authenticated input[type='file']::file-selector-button {
+  color: #dce6ff;
+  border: 0;
+  border-right: 1px solid var(--siset-dark-border);
+  background: #213454;
+}
+
+.dark .siset-authenticated :is(input[type='checkbox'], input[type='radio']) {
+  color: #88a9ff !important;
+  background-color: #101b2e !important;
+}
+
+.dark .siset-authenticated option {
+  color: var(--siset-dark-text);
+  background: #111d31;
+}
+
+/* Tablas, listas y separadores. */
+.dark .siset-authenticated table {
+  color: var(--siset-dark-text);
+  border-color: var(--siset-dark-border);
+  background-color: var(--siset-dark-surface);
+}
+
+.dark .siset-authenticated :is(thead, th) {
+  color: #becce2 !important;
+  border-color: var(--siset-dark-border) !important;
+  background-color: #18263d !important;
+}
+
+.dark .siset-authenticated :is(td, tr, tbody, .divide-y > *) {
+  border-color: var(--siset-dark-border-soft) !important;
+}
+
+.dark .siset-authenticated tbody tr:hover {
+  background-color: rgb(110 146 224 / 8%) !important;
+}
+
+.dark .siset-authenticated :is(.table-scroll, .table-wrapper) {
+  border-color: var(--siset-dark-border-soft) !important;
+  background-color: var(--siset-dark-surface) !important;
+}
+
+.dark .siset-authenticated :is(hr, [class*='divide-']) {
+  border-color: var(--siset-dark-border-soft);
+}
+
+/* Diálogos y capas emergentes. */
+.dark .siset-authenticated dialog,
+.dark .siset-authenticated [role='dialog'] > :not(.sr-only) {
+  color: var(--siset-dark-text);
+  border-color: var(--siset-dark-border) !important;
+  background-color: var(--siset-dark-surface) !important;
+}
+
+.dark .siset-authenticated dialog::backdrop {
+  background: rgb(1 5 13 / 78%);
+  backdrop-filter: blur(5px);
+}
+
+.dark .siset-authenticated :is(.fixed.inset-0, .menu-backdrop) {
+  --tw-bg-opacity: 0.72;
+}
+
+/* Texto y enlaces de vistas antiguas que fijaban la paleta clara. */
+.dark .siset-authenticated .siset-content :is(h1, h2, h3, h4, h5, h6),
+.dark .siset-authenticated > main :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--siset-dark-text);
+}
+
+.dark .siset-authenticated :is(.page-heading p, .heading p, .section-heading p, .section-title p) {
+  color: var(--siset-dark-muted) !important;
+}
+
+.dark .siset-authenticated :is(.secondary, .quiet, .text-action) {
+  color: #b8caff !important;
+  border-color: #3b527a !important;
+}
+
+.dark .siset-authenticated a:not(.faculty-brand):not([class*='text-white']):hover {
+  color: #cbd8ff;
+}
+
+/* Estados mantienen significado, pero sin bloques luminosos. */
+.dark .siset-authenticated :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100) {
+  background-color: rgb(30 125 102 / 24%) !important;
+}
+
+.dark .siset-authenticated :is(.text-emerald-800, .text-emerald-700, .text-green-800, .text-green-700) {
+  color: #75e4ca !important;
+}
+
+.dark .siset-authenticated :is(.bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100) {
+  background-color: rgb(158 110 22 / 24%) !important;
+}
+
+.dark .siset-authenticated :is(.text-amber-800, .text-amber-700, .text-yellow-800, .text-yellow-700) {
+  color: #ffd27b !important;
+}
+
+.dark .siset-authenticated :is(.bg-red-50, .bg-red-100, .bg-rose-50, .bg-rose-100) {
+  background-color: rgb(160 51 65 / 24%) !important;
+}
+
+.dark .siset-authenticated :is(.text-red-800, .text-red-700, .text-rose-800, .text-rose-700) {
+  color: #ffaaa8 !important;
+}
+
+.dark .siset-authenticated :is(.bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100) {
+  background-color: rgb(58 92 163 / 25%) !important;
+}
+
+.dark .siset-authenticated :is(.text-blue-800, .text-blue-700, .text-indigo-800, .text-indigo-700) {
+  color: #aac3ff !important;
+}
+
+/* Gráficos y elementos de datos que antes usaban blanco puro. */
+.dark .siset-authenticated :is(.donut > div, .dona-fija > div) {
+  color: var(--siset-dark-text) !important;
+  background-color: var(--siset-dark-surface) !important;
+  box-shadow: inset 0 1px 7px rgb(0 0 0 / 45%) !important;
+}
+
+.dark .siset-authenticated :is(.donut strong, .dona-fija strong, .grupo-columna strong) {
+  color: #dbe5ff !important;
+}
+
+.dark .siset-authenticated :is(.donut span, .dona-fija span, .leyenda span, .grupo-columna span) {
+  color: var(--siset-dark-muted) !important;
+}
+
+.dark .siset-authenticated .leyenda:hover {
+  background: var(--siset-dark-surface-soft) !important;
+}
+
+/* Elevación consistente y barra de desplazamiento discreta. */
+.dark .siset-authenticated :is(.shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl) {
+  box-shadow:
+    0 16px 40px rgb(0 0 0 / 24%),
+    inset 0 1px 0 rgb(255 255 255 / 2.5%) !important;
+}
+
+.dark .siset-authenticated * {
+  scrollbar-color: #3a4d6c #0d1728;
+}
+
+.dark .siset-authenticated *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.dark .siset-authenticated *::-webkit-scrollbar-track {
+  background: #0d1728;
+}
+
+.dark .siset-authenticated *::-webkit-scrollbar-thumb {
+  border: 2px solid #0d1728;
+  border-radius: 999px;
+  background: #3a4d6c;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dark .siset-authenticated :is(.card, .panel, .format-card, .metric-card, button, a) {
+    transition:
+      color 160ms ease,
+      border-color 160ms ease,
+      background-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+}

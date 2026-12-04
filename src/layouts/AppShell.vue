@@ -82,7 +82,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="siset-shell" :class="`role-${rol}`">
+  <div class="siset-shell siset-authenticated" :class="`role-${rol}`">
     <a class="skip-link" href="#app-content">Ir al contenido</a>
     <button v-if="menuAbierto" class="menu-backdrop" type="button" aria-label="Cerrar menú de navegación" @click="cerrarMenu"></button>
     <aside ref="sidebar" class="siset-sidebar" :class="{ 'is-open': menuAbierto }" aria-label="Barra lateral">

@@ -4,12 +4,10 @@ import axios from 'axios'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
-import { useTheme } from '@/services/theme'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const { oscuro, cambiarTema } = useTheme()
 
 const credenciales = ref({
   correo_electronico: '',
@@ -57,17 +55,6 @@ async function iniciarSesion() {
       <div class="backdrop"></div>
     </div>
 
-    <button
-      class="theme-toggle"
-      type="button"
-      :aria-label="oscuro ? 'Activar modo claro' : 'Activar modo oscuro'"
-      :title="oscuro ? 'Modo claro' : 'Modo oscuro'"
-      @click="cambiarTema(!oscuro)"
-    >
-      <span class="material-symbols-outlined">{{ oscuro ? 'light_mode' : 'dark_mode' }}</span>
-      <span>{{ oscuro ? 'Modo claro' : 'Modo oscuro' }}</span>
-    </button>
-
     <main class="login-frame">
       <div class="brand-wrap">
         <div class="brand-badge">
@@ -90,15 +77,15 @@ async function iniciarSesion() {
           novalidate
         >
           <div class="field-group">
-            <label for="username">DNI</label>
+            <label for="username">Correo</label>
             <div class="input-wrap">
               <span class="material-symbols-outlined input-icon"></span>
               <input
                 id="username"
                 v-model="credenciales.correo_electronico"
-                type="text"
-                placeholder=""
-                aria-label="Usuario"
+                type="email"
+                placeholder="correo@unsm.edu.pe"
+                aria-label="Correo electrónico"
                 autocomplete="username"
                 required
               />
@@ -240,26 +227,6 @@ async function iniciarSesion() {
   position: absolute;
   inset: 0;
   background: rgba(255, 255, 255, 0.72);
-}
-
-.theme-toggle {
-  position: fixed;
-  z-index: 3;
-  top: 1.25rem;
-  right: 1.25rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid rgba(40, 58, 112, 0.16);
-  border-radius: 999px;
-  color: #283a70;
-  background: rgba(255, 255, 255, 0.76);
-  box-shadow: 0 8px 25px rgba(15, 35, 89, 0.1);
-  backdrop-filter: blur(14px);
-  cursor: pointer;
-  font-size: 0.76rem;
-  font-weight: 700;
 }
 
 .login-frame {
@@ -613,20 +580,6 @@ async function iniciarSesion() {
     linear-gradient(135deg, rgba(3, 9, 23, 0.76), rgba(7, 16, 35, 0.88));
 }
 
-:global(.dark) .theme-toggle {
-  color: rgb(var(--primary));
-  background: rgba(16, 25, 43, 0.76);
-  border-color: rgb(var(--primary) / 0.22);
-  box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.28),
-    0 0 22px rgb(var(--primary) / 0.08);
-}
-
-:global(.dark) .theme-toggle:hover {
-  border-color: rgb(var(--secondary) / 0.55);
-  color: rgb(var(--secondary));
-}
-
 :global(.dark) .brand-badge {
   background: rgba(17, 27, 47, 0.88);
   border-color: rgb(var(--primary) / 0.3);
@@ -747,18 +700,6 @@ async function iniciarSesion() {
     max-width: 92vw;
   }
 
-  .theme-toggle {
-    top: 0.75rem;
-    right: 0.75rem;
-    width: 2.7rem;
-    height: 2.7rem;
-    justify-content: center;
-    padding: 0;
-  }
-
-  .theme-toggle span:last-child {
-    display: none;
-  }
 }
 
 @media (min-width: 1024px) {

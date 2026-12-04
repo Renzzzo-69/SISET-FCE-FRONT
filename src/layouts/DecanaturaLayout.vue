@@ -30,7 +30,7 @@ watch(
 </script>
 
 <template>
-  <div class="min-w-0">
+  <div class="siset-authenticated min-w-0">
     <component :is="sidebarComponent" class="!hidden lg:!flex" />
     <div
       v-if="menuAbierto"
