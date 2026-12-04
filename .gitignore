@@ -37,3 +37,7 @@ __screenshots__/
 
 # Vite
 *.timestamp-*-*.mjs
+
+# Archivos temporales y documentación generada
+/output/
+/tmp/

@@ -34,7 +34,6 @@ const menus: Record<RolNavegacion, Grupo[]> = {
       { etiqueta: 'Revisados', ruta: 'udi-expedientes-revisados' },
     ] },
     { etiqueta: 'Listos para derivar', icono: 'inventory_2', ruta: 'udi-jurados', activo: ['udi-jurados-propuesta'] },
-    { etiqueta: 'Alertas', icono: 'warning' },
     { etiqueta: 'Mantenimiento', icono: 'settings', hijos: [
       { etiqueta: 'Calendario laboral', ruta: 'calendario-laboral' },
       { etiqueta: 'Líneas de investigación', ruta: 'udi-lineas' },

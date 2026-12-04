@@ -540,13 +540,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section>
+  <section class="expediente-detalle">
     <div class="heading">
       <div>
         <h1>Detalle de expediente</h1>
         <p v-if="detalle">Expediente {{ detalle.cod_expediente }}</p>
       </div>
-      <button type="button" @click="router.push({ name: 'expedientes' })">{{ auth.tieneRol('tesista') && !auth.tieneRol('udi', 'administrador') ? 'Volver a Mi Expediente' : 'Volver al listado' }}</button>
+      <button class="secondary-button" type="button" @click="router.push({ name: 'expedientes' })"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>{{ auth.tieneRol('tesista') && !auth.tieneRol('udi', 'administrador') ? 'Volver a Mi Expediente' : 'Volver al listado' }}</button>
     </div>
 
     <p v-if="cargando" class="status">Cargando detalle del expediente…</p>
@@ -600,10 +600,13 @@ onMounted(async () => {
 
       <section id="informes" class="card section">
         <div class="section-heading">
-          <h2>Informes</h2>
+          <div>
+            <h2><span class="material-symbols-outlined" aria-hidden="true">description</span>Informes y versiones</h2>
+            <p class="muted section-description">Registra tus documentos y consulta las versiones del proyecto y la tesis final.</p>
+          </div>
           <div v-if="puedeRegistrarInforme" class="actions">
-            <button type="button" :disabled="enviandoInforme || enviandoTesisFinal" @click="abrirFormularioInforme">
-              Registrar informe
+            <button class="secondary-button" type="button" :disabled="enviandoInforme || enviandoTesisFinal" @click="abrirFormularioInforme">
+              <span class="material-symbols-outlined" aria-hidden="true">add</span>Registrar informe
             </button>
             <button
               v-if="puedeEnviarTesisFinal"
@@ -611,7 +614,7 @@ onMounted(async () => {
               :disabled="enviandoInforme || enviandoTesisFinal"
               @click="enviarTesisFinalAJurados"
             >
-              {{ enviandoTesisFinal ? 'Enviando…' : 'Enviar tesis final a jurados' }}
+              <span class="material-symbols-outlined" aria-hidden="true">send</span>{{ enviandoTesisFinal ? 'Enviando…' : 'Enviar tesis final a jurados' }}
             </button>
           </div>
         </div>
@@ -619,18 +622,24 @@ onMounted(async () => {
         <p v-if="exitoEnvioTesisFinal" class="inline-success" role="status">{{ exitoEnvioTesisFinal }}</p>
         <p v-if="errorEnvioTesisFinal" class="error" role="alert">{{ errorEnvioTesisFinal }}</p>
 
-        <form v-if="mostrandoFormularioInforme" class="subsanation-form" @submit.prevent="registrarInforme">
-          <h3>Registrar informe</h3>
+        <form v-if="mostrandoFormularioInforme" class="subsanation-form report-form" :aria-busy="enviandoInforme" @submit.prevent="registrarInforme">
+          <header class="report-heading report-wide">
+            <span class="material-symbols-outlined report-icon" aria-hidden="true">upload_file</span>
+            <div>
+              <h3>{{ tipoInforme === 1 ? 'Registrar tesis final' : 'Registrar informe' }}</h3>
+              <p class="muted">Completa los datos y adjunta el documento para registrar una nueva versión.</p>
+            </div>
+            <span class="version-badge">Versión {{ siguienteVersionInforme }}</span>
+          </header>
           <p v-if="cargandoCatalogosInforme" class="muted">Cargando catálogos…</p>
           <template v-else-if="catalogosInforme">
-            <label>
+            <label class="report-wide">
               Tipo de informe
               <select v-model="tipoInforme" :disabled="enviandoInforme || enviandoTesisFinal">
                 <option :value="0">Proyecto</option>
                 <option v-if="puedeRegistrarTesisFinal" :value="1">Tesis final</option>
               </select>
             </label>
-            <p class="muted">Versión {{ siguienteVersionInforme }}</p>
             <label>
               Área de investigación
               <select v-model.number="formularioInforme.id_area_investigacion" :disabled="enviandoInforme || enviandoTesisFinal" required>
@@ -676,33 +685,36 @@ onMounted(async () => {
                 </option>
               </select>
             </label>
-            <label>
+            <label class="report-wide">
               Título
               <input v-model="formularioInforme.titulo" type="text" :readonly="Boolean(tituloRegistrado)" :disabled="enviandoInforme || enviandoTesisFinal" required>
               <small v-if="tituloRegistrado">Se conserva el título registrado. Su cambio requiere una resolución durante la fase de proyecto.</small>
             </label>
-            <label>
+            <label class="report-wide">
               Resumen
-              <textarea v-model="formularioInforme.resumen" :disabled="enviandoInforme || enviandoTesisFinal" rows="4" required></textarea>
+              <textarea v-model="formularioInforme.resumen" :disabled="enviandoInforme || enviandoTesisFinal" rows="4" placeholder="Describe brevemente el contenido del informe" required></textarea>
             </label>
-            <label>
-              Archivo PDF o DOCX (máximo 30 MiB)
+            <label class="report-upload report-wide" :class="{ 'has-file': formularioInforme.archivo, 'is-disabled': enviandoInforme || enviandoTesisFinal }">
               <input
                 type="file"
+                aria-label="Adjuntar informe en PDF o DOCX, máximo 30 MiB"
                 accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 :disabled="enviandoInforme || enviandoTesisFinal"
                 required
                 @change="seleccionarArchivoInforme"
               >
+              <span class="material-symbols-outlined upload-icon" aria-hidden="true">{{ formularioInforme.archivo ? 'task_alt' : 'cloud_upload' }}</span>
+              <strong>{{ formularioInforme.archivo?.name ?? 'Selecciona el documento de tu informe' }}</strong>
+              <span>{{ formularioInforme.archivo ? 'Haz clic para cambiar el archivo' : 'Haz clic para buscar un archivo en tu equipo' }}</span>
+              <small>PDF o DOCX · Máximo 30 MiB</small>
             </label>
-            <p v-if="formularioInforme.archivo" class="muted">{{ formularioInforme.archivo.name }}</p>
             <p v-if="errorInforme" class="field-error" role="alert">{{ errorInforme }}</p>
-            <div class="actions">
-              <button type="submit" :disabled="enviandoInforme || enviandoTesisFinal">
-                {{ enviandoInforme ? 'Registrando…' : 'Registrar informe' }}
-              </button>
-              <button type="button" :disabled="enviandoInforme || enviandoTesisFinal" @click="cerrarFormularioInforme">
+            <div class="actions report-actions">
+              <button class="secondary-button" type="button" :disabled="enviandoInforme || enviandoTesisFinal" @click="cerrarFormularioInforme">
                 Cancelar
+              </button>
+              <button type="submit" :disabled="enviandoInforme || enviandoTesisFinal">
+                <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>{{ enviandoInforme ? 'Registrando…' : 'Registrar informe' }}
               </button>
             </div>
           </template>
@@ -712,17 +724,19 @@ onMounted(async () => {
           </template>
         </form>
 
-        <ul v-if="detalle.informes.length" class="items">
+        <ul v-if="detalle.informes.length" class="items report-list">
           <li v-for="informe in detalle.informes" :key="informe.id_informe_proyecto_tesis">
-            <div>
+            <span class="material-symbols-outlined document-icon" aria-hidden="true">{{ informe.es_tesis ? 'school' : 'description' }}</span>
+            <div class="report-details">
               <strong>{{ informe.titulo }}</strong>
               <p>
-                {{ informe.es_tesis ? 'Tesis final' : 'Proyecto' }} · Versión {{ informe.version }}
+                <span class="document-type" :class="{ thesis: informe.es_tesis }">{{ informe.es_tesis ? 'Tesis final' : 'Proyecto' }}</span> · Versión {{ informe.version }}
                 <span v-if="informe.turnitin !== null"> · Turnitin: {{ informe.turnitin }}%</span>
               </p>
             </div>
             <button
               v-if="informe.archivo_adjunto"
+              class="secondary-button"
               type="button"
               :disabled="descargando === `informe-${informe.id_informe_proyecto_tesis}`"
               @click="
@@ -733,7 +747,7 @@ onMounted(async () => {
                 )
               "
             >
-              {{ descargando === `informe-${informe.id_informe_proyecto_tesis}` ? 'Descargando…' : 'Descargar' }}
+              <span class="material-symbols-outlined" aria-hidden="true">download</span>{{ descargando === `informe-${informe.id_informe_proyecto_tesis}` ? 'Descargando…' : 'Descargar' }}
             </button>
             <span v-else class="muted">Sin documento disponible</span>
           </li>
@@ -862,6 +876,14 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.expediente-detalle {
+  max-width: 1200px;
+  margin: 0 auto;
+  color: #242c40;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 .heading {
   display: flex;
   align-items: center;
@@ -877,6 +899,11 @@ dl {
   margin-top: 0;
 }
 
+h1 { margin-bottom: 4px; color: #283a70; font-size: 26px; font-weight: 700; }
+h2 { color: #283a70; font-size: 17px; font-weight: 650; }
+h3 { color: #283a70; font-size: 16px; font-weight: 650; }
+.heading p { margin-bottom: 0; }
+
 .heading p,
 .status,
 .muted,
@@ -891,9 +918,11 @@ small {
 }
 
 .card {
-  padding: 1.25rem;
+  padding: 24px;
   background: #fff;
-  border-radius: 6px;
+  border: 1px solid #e0e4ed;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px #26396806;
 }
 
 .section {
@@ -907,6 +936,11 @@ small {
   justify-content: space-between;
   gap: 0.75rem;
 }
+
+.actions { flex-wrap: wrap; }
+.section-heading h2 { display: flex; align-items: center; gap: 8px; }
+.section-heading h2 .material-symbols-outlined { font-size: 21px; }
+.section-description { margin: 5px 0 0; font-size: 12px; }
 
 .section-heading {
   margin-bottom: 1rem;
@@ -933,12 +967,29 @@ dd {
 }
 
 button {
-  padding: 0.55rem 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 16px;
   color: #fff;
   cursor: pointer;
-  background: #534caf;
-  border: 0;
-  border-radius: 4px;
+  background: #283a70;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+button .material-symbols-outlined { font-size: 18px; }
+button:hover:not(:disabled) { background: #1d2c58; }
+.secondary-button { color: #283a70; background: #fff; border-color: #d6dce8; }
+.secondary-button:hover:not(:disabled) { background: #f2f4fa; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid #7a94d652;
+  outline-offset: 2px;
 }
 
 button:disabled {
@@ -950,7 +1001,8 @@ button:disabled {
   padding: 1rem;
   color: #991b1b;
   background: #fef2f2;
-  border-radius: 4px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
 }
 
 .error button {
@@ -1052,14 +1104,17 @@ button:disabled {
   gap: 0.75rem;
   padding: 1rem;
   margin-top: 0.75rem;
-  background: #f9fafb;
-  border-radius: 4px;
+  background: #f7f8fc;
+  border: 1px solid #e0e4ed;
+  border-radius: 10px;
 }
 
 .subsanation-form label {
   display: grid;
   gap: 0.35rem;
-  color: #374151;
+  color: #414b60;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 textarea,
@@ -1068,11 +1123,18 @@ input[type='text'],
 input[type='file'] {
   box-sizing: border-box;
   width: 100%;
-  padding: 0.5rem;
+  min-width: 0;
+  padding: 10px 12px;
   font: inherit;
-  border: 1px solid #9ca3af;
-  border-radius: 4px;
+  background: #fff;
+  color: #242c40;
+  border: 1px solid #d6dce8;
+  border-radius: 8px;
 }
+
+textarea { resize: vertical; }
+input[readonly], select:disabled { background: #edf0f6; color: #657086; }
+.subsanation-form small { font-size: 12px; font-weight: 400; }
 
 .field-error {
   margin: 0;
@@ -1083,9 +1145,42 @@ input[type='file'] {
   padding: 0.65rem 0.8rem;
   color: #047857;
   background: #ecfdf5;
-  border-radius: 4px;
+  border: 1px solid #c5e8db;
+  border-radius: 8px;
 }
 
+.report-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  padding: 24px;
+  margin: 20px 0;
+}
+.report-wide, .report-form > p, .report-actions { grid-column: 1 / -1; }
+.report-heading { display: flex; align-items: center; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid #e0e4ed; }
+.report-heading p { margin: 4px 0 0; font-size: 12px; }
+.report-icon, .upload-icon, .document-icon { display: grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; border-radius: 10px; background: #e8edf9; color: #283a70; font-size: 23px; }
+.version-badge { flex-shrink: 0; margin-left: auto; padding: 4px 10px; border: 1px solid #d6dce8; border-radius: 20px; background: white; color: #52607e; font-size: 11px; font-weight: 600; }
+.subsanation-form .report-upload { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 18px; border: 1px dashed #aab8d4; border-radius: 10px; background: white; text-align: center; cursor: pointer; }
+.report-upload:hover, .report-upload:focus-within { border-color: #405b9b; background: #f3f6ff; }
+.report-upload input[type='file'] { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+.report-upload strong { max-width: 100%; color: #283a70; overflow-wrap: anywhere; font-weight: 600; }
+.report-upload > span:not(.upload-icon) { color: #657086; font-size: 12px; }
+.report-upload .upload-icon { margin-bottom: 5px; }
+.subsanation-form .report-upload.has-file { border-color: #70b6a6; background: #f0faf6; }
+.has-file .upload-icon { background: #d8f1e7; color: #087b64; }
+.report-upload.is-disabled { opacity: .6; cursor: wait; }
+.report-actions { justify-content: flex-end; padding-top: 18px; border-top: 1px solid #e0e4ed; }
+.report-list { gap: 0; }
+.report-list li { gap: 14px; padding: 18px 0; }
+.report-details { flex: 1; min-width: 0; }
+.report-details strong { display: block; overflow-wrap: anywhere; font-size: 14px; font-weight: 600; }
+.report-details p { color: #657086; font-size: 12px; }
+.document-type { color: #52607e; font-weight: 600; }
+.document-type.thesis { color: #087b64; }
+
+@media (max-width: 900px) {
+  .section-heading { align-items: flex-start; flex-direction: column; }
+}
 @media (max-width: 600px) {
   .heading,
   .items li,
@@ -1094,5 +1189,12 @@ input[type='file'] {
     align-items: flex-start;
     flex-direction: column;
   }
+  .card, .report-form { padding: 18px; }
+  .report-form { grid-template-columns: 1fr; gap: 16px; }
+  .report-heading { flex-wrap: wrap; }
+  .report-heading > div { flex: 1; min-width: 150px; }
+  .report-list li { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .report-list .secondary-button { margin-left: 56px; }
+  .report-actions { flex-direction: row; justify-content: flex-end; }
 }
 </style>

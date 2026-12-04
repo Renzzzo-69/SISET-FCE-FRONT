@@ -141,11 +141,9 @@ onMounted(cargar)
 <template>
   <section class="tesis-final" :aria-busy="cargando">
     <header class="page-heading">
+      <p class="eyebrow">Seguimiento académico</p>
       <h1>Tesis Final</h1>
-      <p>
-        Monitoreo del estado de habilitación para el registro del informe final de tesis. Asegúrese
-        de cumplir con todos los requisitos previos.
-      </p>
+      <p>Consulta los requisitos de esta etapa, registra tu informe final y sigue su evaluación.</p>
     </header>
     <label v-if="expedientes.length > 1" class="file-picker"
       >Expediente<select v-model="seleccionado" :disabled="cargando" @change="cargarDetalle">
@@ -165,16 +163,16 @@ onMounted(cargar)
       <RouterLink :to="{ name: 'expedientes-nuevo' }">Registrar expediente</RouterLink>
     </div>
     <div v-else class="phase-grid">
-      <article class="card phase-card" :class="{ enabled: habilitada }">
+      <article class="card phase-card" :class="{ enabled: habilitada, 'in-progress': faseIniciada }">
         <header class="card-heading">
           <span class="material-symbols-outlined" aria-hidden="true">{{
-            habilitada ? 'check_circle' : 'lock'
+            habilitada ? 'check_circle' : faseIniciada ? 'hourglass_top' : 'lock'
           }}</span
           ><span>Estado Actual</span>
         </header>
         <div class="card-body">
           <span class="phase-icon material-symbols-outlined" aria-hidden="true">{{
-            habilitada ? 'check_circle' : 'lock'
+            habilitada ? 'check_circle' : faseIniciada ? 'hourglass_top' : 'lock'
           }}</span>
           <h2>
             {{
@@ -213,7 +211,7 @@ onMounted(cargar)
           </button>
         </div>
       </article>
-      <article class="card phase-card">
+      <article class="card phase-card project-card">
         <header class="card-heading">
           <span class="material-symbols-outlined" aria-hidden="true">history</span>Proyecto de tesis
         </header>
@@ -223,21 +221,24 @@ onMounted(cargar)
             El proyecto, sus versiones, resoluciones y rondas de revisión se conservan al iniciar la
             tesis final. La tesis registra sus propias versiones y rondas.
           </p>
-          <p v-if="resolucionProyecto">
-            Resolución de aprobación: <strong>{{ resolucionProyecto.numero_resolucion }}</strong>
+          <p v-if="resolucionProyecto" class="project-resolution">
+            <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+            <span>Resolución de aprobación<strong>{{ resolucionProyecto.numero_resolucion }}</strong></span>
           </p>
           <p v-if="errorResolucion" role="alert">{{ errorResolucion }}</p>
+          <nav class="project-links" aria-label="Consultar el expediente">
           <RouterLink
             :to="{ name: 'observaciones', query: { expediente: seleccionado, etapa: 'proyecto' } }"
-            >Consultar rondas del proyecto</RouterLink
+            ><span class="material-symbols-outlined" aria-hidden="true">history</span>Rondas del proyecto<span class="material-symbols-outlined link-arrow" aria-hidden="true">chevron_right</span></RouterLink
           >
           <RouterLink
             :to="{ name: 'observaciones', query: { expediente: seleccionado, etapa: 'tesis' } }"
-            >Consultar rondas de la tesis</RouterLink
+            ><span class="material-symbols-outlined" aria-hidden="true">rate_review</span>Rondas de la tesis<span class="material-symbols-outlined link-arrow" aria-hidden="true">chevron_right</span></RouterLink
           >
           <RouterLink :to="{ name: 'expedientes-detalle', params: { id: seleccionado } }"
-            >Ver documentos e historial completo</RouterLink
+            ><span class="material-symbols-outlined" aria-hidden="true">folder_open</span>Documentos e historial<span class="material-symbols-outlined link-arrow" aria-hidden="true">chevron_right</span></RouterLink
           >
+          </nav>
         </div>
       </article>
     </div>
@@ -246,7 +247,7 @@ onMounted(cargar)
 
 <style scoped>
 .tesis-final {
-  max-width: 1024px;
+  max-width: 1120px;
   margin: 0 auto;
   font-size: 14px;
   line-height: 20px;
@@ -259,10 +260,12 @@ dd {
   margin: 0;
 }
 .page-heading {
-  margin-bottom: 32px;
+  margin-bottom: 24px;
 }
 h1 {
-  font-size: 28px;
+  color: #283a70;
+  font-size: 26px;
+  font-weight: 700;
   line-height: 36px;
   letter-spacing: -0.5px;
   margin-bottom: 8px;
@@ -271,18 +274,19 @@ h1 {
   max-width: 672px;
   color: #45464f;
 }
+.page-heading .eyebrow { margin-bottom: 6px; color: #657086; font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
 .phase-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
+  gap: 24px;
   align-items: start;
   margin-bottom: 48px;
 }
 .card {
   background: white;
-  border: 1px solid #c5c6d1;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px #0000000d;
+  border: 1px solid #e0e4ed;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px #26396806;
 }
 .phase-card {
   overflow: hidden;
@@ -292,15 +296,13 @@ h1 {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 24px;
-  border-bottom: 1px solid #c5c6d1;
-  background: #ededf3;
-  color: #757681;
-  font-size: 11px;
-  line-height: 14px;
-  font-weight: 700;
-  letter-spacing: 0.55px;
-  text-transform: uppercase;
+  padding: 16px 24px;
+  border-bottom: 1px solid #e0e4ed;
+  background: #f8f9fc;
+  color: #283a70;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 650;
 }
 .card-heading .material-symbols-outlined {
   font-size: 20px;
@@ -319,30 +321,31 @@ h1 {
   width: 64px;
   height: 64px;
   border-radius: 12px;
-  background: #e2e2e8;
-  border: 1px dashed #c5c6d1;
-  color: #757681;
+  background: #edf0f6;
+  color: #657086;
   font-size: 32px;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 h2 {
-  font-size: 22px;
-  line-height: 30px;
+  color: #283a70;
+  font-size: 20px;
+  line-height: 28px;
   font-weight: 600;
   margin-bottom: 4px;
 }
 .card-body > p {
-  color: #45464f;
-  margin-bottom: 24px;
-  min-height: 40px;
+  color: #657086;
+  font-size: 13px;
+  line-height: 21px;
+  margin-bottom: 16px;
 }
 .requirements {
   width: 100%;
   padding: 16px;
   margin-bottom: 24px;
-  background: #f9f9ff;
-  border: 1px solid #c5c6d1;
-  border-radius: 4px;
+  background: #f7f8fc;
+  border: 1px solid #e0e4ed;
+  border-radius: 8px;
   text-align: left;
   font-size: 12px;
   line-height: 16px;
@@ -383,22 +386,25 @@ h2 {
   width: 100%;
   padding: 12px 16px;
   border: 0;
-  border-radius: 4px;
-  background: #006b5c;
+  border-radius: 8px;
+  background: #283a70;
   color: white;
   font-size: 12px;
   line-height: 16px;
+  font-weight: 600;
+  cursor: pointer;
 }
 .register-button .material-symbols-outlined {
   font-size: 18px;
 }
 .register-button:not(:disabled):hover {
-  background: #005045;
+  background: #1d2c58;
 }
 .register-button:disabled {
   background: #e2e2e8;
   color: #45464f;
   opacity: 0.7;
+  cursor: not-allowed;
 }
 .enabled::before {
   content: '';
@@ -421,6 +427,19 @@ h2 {
   color: #006b5c;
   border: 1px solid #006b5c4d;
 }
+.in-progress .phase-icon { color: #283a70; background: #e8edf9; }
+.project-card .card-body { align-items: stretch; text-align: left; gap: 14px; }
+.project-card h2 { font-size: 18px; line-height: 27px; overflow-wrap: anywhere; }
+.project-card .card-body > p { margin-bottom: 0; }
+.project-card .project-resolution { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid #d6eadd; border-radius: 8px; background: #f2faf6; color: #33735f; }
+.project-resolution > .material-symbols-outlined { font-size: 24px; }
+.project-resolution strong { display: block; color: #1e5d49; font-size: 13px; overflow-wrap: anywhere; }
+.project-links { display: grid; gap: 8px; margin-top: 4px; }
+.project-links a { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #e0e4ed; border-radius: 8px; color: #283a70; font-size: 13px; font-weight: 500; text-decoration: none; }
+.project-links a:hover { background: #f2f4fa; border-color: #b7c4df; }
+.project-links .material-symbols-outlined { font-size: 20px; }
+.project-links .link-arrow { margin-left: auto; }
+button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid #7a94d652; outline-offset: 2px; }
 
 .file-picker {
   display: flex;
@@ -431,8 +450,9 @@ h2 {
 .file-picker select {
   padding: 8px 12px;
   background: white;
-  border: 1px solid #c5c6d1;
-  border-radius: 4px;
+  border: 1px solid #d6dce8;
+  border-radius: 8px;
+  font: inherit;
 }
 .empty {
   display: grid;
@@ -446,7 +466,7 @@ h2 {
   color: white;
   background: #283a70;
   border: 0;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 @media (max-width: 1023px) {
   .phase-grid {

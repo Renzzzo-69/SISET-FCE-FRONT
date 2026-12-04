@@ -469,8 +469,8 @@ onMounted(cargarInformacion)
     <header class="revision-heading">
       <div>
         <p class="eyebrow">Unidad de Investigación</p>
-        <h1 id="revision-title">Revisi?n documentaria</h1>
-        <p class="intro">Eval?e los requisitos y registre las observaciones del expediente.</p>
+        <h1 id="revision-title">Revisión documentaria</h1>
+        <p class="intro">Evalúe los requisitos y registre las observaciones del expediente.</p>
       </div>
       <div class="heading-actions">
         <button
@@ -635,13 +635,6 @@ onMounted(cargarInformacion)
             <aside class="conformity-form-card">
               <h2>Formulario de Conformidad</h2>
               <form @submit.prevent>
-                <label>
-                  C&#243;digo de Conformidad
-                  <span class="input-with-icon"
-                    ><span class="material-symbols-outlined" aria-hidden="true">tag</span
-                    ><input value="Pendiente de implementaci&#243;n" disabled
-                  /></span>
-                </label>
                 <div class="conformity-dates">
                   <label
                     >Fecha de Emisi&#243;n<input type="text" :value="fechaEmision" disabled
@@ -1582,24 +1575,6 @@ legend {
 .conformity-form-card select:disabled {
   cursor: not-allowed;
   opacity: 1;
-}
-
-.input-with-icon {
-  position: relative;
-}
-
-.input-with-icon .material-symbols-outlined {
-  position: absolute;
-  top: 50%;
-  left: var(--siset-space-3);
-  color: var(--siset-color-text-muted);
-  transform: translateY(-50%);
-}
-
-.input-with-icon input {
-  padding-left: var(--siset-space-10);
-  color: var(--siset-color-primary);
-  font-weight: 700;
 }
 
 .conformity-dates {
