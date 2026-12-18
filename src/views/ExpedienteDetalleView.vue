@@ -71,9 +71,11 @@ const puedeRegistrarTesisFinal = computed(
     detalle.value.estado_actual?.codigo === 'fase_tesis_habilitada',
 )
 const puedeRegistrarInforme = computed(() => esTesistaPropietario.value)
+const bloqueadoPorEspera = computed(() => tipoInforme.value === 1 && detalle.value?.espera_tesis?.cumplida !== true)
 const puedeEnviarTesisFinal = computed(
   () =>
     esTesistaPropietario.value &&
+    detalle.value?.espera_tesis?.cumplida === true &&
     detalle.value?.etapa_actual?.codigo === 'fase_tesis_informe_final' &&
     detalle.value.estado_actual?.codigo === 'fase_tesis_habilitada' &&
     detalle.value.informes.some((informe) => informe.es_tesis === 1),
@@ -91,10 +93,15 @@ const informeRegistrado = computed(() => {
   return (informes.find((informe) => informe.es_tesis === tipoInforme.value)
     ?? informes.find((informe) => informe.es_tesis === 0))
 })
-const tituloRegistrado = computed(() => informeRegistrado.value?.titulo ?? '')
+const proyectoRegistrado = computed(() => [...(detalle.value?.informes ?? [])]
+  .filter((informe) => informe.es_tesis === 0).sort((a, b) => b.version - a.version)[0])
+const datosInvestigacion = computed(() => tipoInforme.value === 1 ? proyectoRegistrado.value : informeRegistrado.value)
+const tituloRegistrado = computed(() => datosInvestigacion.value?.titulo ?? '')
 function conservarDatosRegistrados() {
   if (!informeRegistrado.value) return
-  formularioInforme.value.titulo = informeRegistrado.value.titulo
+  formularioInforme.value.titulo = tituloRegistrado.value
+  formularioInforme.value.id_area_investigacion = datosInvestigacion.value?.id_area_investigacion ?? null
+  formularioInforme.value.id_sublinea_investigacion = datosInvestigacion.value?.id_sublinea_investigacion ?? null
   formularioInforme.value.id_asesor = informeRegistrado.value.id_asesor ?? null
   formularioInforme.value.id_coasesor = informeRegistrado.value.id_coasesor ?? null
 }
@@ -318,6 +325,8 @@ function restablecerFormularioInforme() {
 async function abrirFormularioInforme() {
   if (!puedeRegistrarInforme.value) return
 
+  if (puedeRegistrarTesisFinal.value) tipoInforme.value = 1
+
   conservarDatosRegistrados()
 
   exitoInforme.value = ''
@@ -410,6 +419,11 @@ function mensajeErrorEnvioTesisFinal(error: unknown) {
 
 async function registrarInforme() {
   if (enviandoInforme.value || enviandoTesisFinal.value || !puedeRegistrarInforme.value) return
+
+  if (bloqueadoPorEspera.value) {
+    errorInforme.value = detalle.value?.espera_tesis?.mensaje ?? 'Falta completar el periodo mínimo de espera.'
+    return
+  }
 
   if (tipoInforme.value === 1 && !puedeRegistrarTesisFinal.value) {
     errorInforme.value = 'La tesis final requiere un proyecto y la fase de tesis habilitada.'
@@ -621,6 +635,7 @@ onMounted(async () => {
         <p v-if="exitoInforme" class="inline-success" role="status">{{ exitoInforme }}</p>
         <p v-if="exitoEnvioTesisFinal" class="inline-success" role="status">{{ exitoEnvioTesisFinal }}</p>
         <p v-if="errorEnvioTesisFinal" class="error" role="alert">{{ errorEnvioTesisFinal }}</p>
+        <p v-if="puedeRegistrarTesisFinal && detalle.espera_tesis?.cumplida !== true" class="notice" role="status">{{ detalle.espera_tesis?.mensaje ?? 'No se pudo confirmar el periodo mínimo de espera.' }}</p>
 
         <form v-if="mostrandoFormularioInforme" class="subsanation-form report-form" :aria-busy="enviandoInforme" @submit.prevent="registrarInforme">
           <header class="report-heading report-wide">
@@ -633,25 +648,33 @@ onMounted(async () => {
           </header>
           <p v-if="cargandoCatalogosInforme" class="muted">Cargando catálogos…</p>
           <template v-else-if="catalogosInforme">
+            <p v-if="tipoInforme === 1" class="notice report-wide">El título, área, línea y sublínea corresponden al proyecto aprobado y no pueden modificarse ni ser objeto de cambios durante la evaluación de la tesis. Complete el resumen y adjunte su informe final.</p>
+            <fieldset class="report-fields report-wide" :disabled="enviandoInforme || enviandoTesisFinal || bloqueadoPorEspera">
             <label class="report-wide">
               Tipo de informe
               <select v-model="tipoInforme" :disabled="enviandoInforme || enviandoTesisFinal">
-                <option :value="0">Proyecto</option>
+                <option :value="0" :disabled="puedeRegistrarTesisFinal">Proyecto</option>
                 <option v-if="puedeRegistrarTesisFinal" :value="1">Tesis final</option>
               </select>
             </label>
             <label>
               Área de investigación
-              <select v-model.number="formularioInforme.id_area_investigacion" :disabled="enviandoInforme || enviandoTesisFinal" required>
+              <input v-if="tipoInforme === 1" :value="datosInvestigacion?.area_nombre ?? 'Área no registrada'" type="text" disabled>
+              <select v-else v-model.number="formularioInforme.id_area_investigacion" :disabled="enviandoInforme || enviandoTesisFinal" required>
                 <option :value="null" disabled>Seleccione un área</option>
                 <option v-for="area in catalogosInforme.areas" :key="area.id_area_investigacion" :value="area.id_area_investigacion">
                   {{ area.nombre }}
                 </option>
               </select>
             </label>
+            <label v-if="tipoInforme === 1">
+              Línea de investigación
+              <input :value="datosInvestigacion?.linea_nombre ?? 'Línea no registrada'" type="text" disabled>
+            </label>
             <label>
               Sublínea de investigación
-              <select v-model.number="formularioInforme.id_sublinea_investigacion" :disabled="enviandoInforme || enviandoTesisFinal" required>
+              <input v-if="tipoInforme === 1" :value="datosInvestigacion?.sublinea_nombre ?? 'Sublínea no registrada'" type="text" disabled>
+              <select v-else v-model.number="formularioInforme.id_sublinea_investigacion" :disabled="enviandoInforme || enviandoTesisFinal" required>
                 <option :value="null" disabled>Seleccione una sublínea</option>
                 <option
                   v-for="sublinea in catalogosInforme.sublineas"
@@ -688,7 +711,7 @@ onMounted(async () => {
             <label class="report-wide">
               Título
               <input v-model="formularioInforme.titulo" type="text" :readonly="Boolean(tituloRegistrado)" :disabled="enviandoInforme || enviandoTesisFinal" required>
-              <small v-if="tituloRegistrado">Se conserva el título registrado. Su cambio requiere una resolución durante la fase de proyecto.</small>
+              <small v-if="tituloRegistrado">{{ tipoInforme === 1 ? 'Título del proyecto aprobado. No admite cambios durante la fase de tesis.' : 'Se conserva el título registrado. Su cambio requiere una resolución durante la fase de proyecto.' }}</small>
             </label>
             <label class="report-wide">
               Resumen
@@ -713,10 +736,12 @@ onMounted(async () => {
               <button class="secondary-button" type="button" :disabled="enviandoInforme || enviandoTesisFinal" @click="cerrarFormularioInforme">
                 Cancelar
               </button>
-              <button type="submit" :disabled="enviandoInforme || enviandoTesisFinal">
+              <button type="submit" :disabled="enviandoInforme || enviandoTesisFinal || bloqueadoPorEspera">
                 <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>{{ enviandoInforme ? 'Registrando…' : 'Registrar informe' }}
               </button>
             </div>
+            </fieldset>
+            <button v-if="bloqueadoPorEspera" class="secondary-button report-wide" type="button" @click="cerrarFormularioInforme">Cerrar formulario</button>
           </template>
           <template v-else>
             <p v-if="errorInforme" class="field-error" role="alert">{{ errorInforme }}</p>
@@ -734,6 +759,12 @@ onMounted(async () => {
                 <span v-if="informe.turnitin !== null"> · Turnitin: {{ informe.turnitin }}%</span>
               </p>
             </div>
+            <button
+              v-if="informe.archivo_word"
+              class="secondary-button"
+              type="button"
+              @click="descargarDocumento(informe.archivo_word, `proyecto-word-${informe.version}`, `word-${informe.id_informe_proyecto_tesis}`)"
+            >Descargar Word</button>
             <button
               v-if="informe.archivo_adjunto"
               class="secondary-button"
@@ -1155,6 +1186,9 @@ input[readonly], select:disabled { background: #edf0f6; color: #657086; }
   padding: 24px;
   margin: 20px 0;
 }
+.report-fields { display: grid; grid-template-columns: subgrid; gap: 20px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.report-fields:disabled { opacity: .65; }
+.notice { padding: 16px; border: 1px solid #e6cd8f; border-radius: 8px; background: #fff8e6; color: #71551d; line-height: 1.6; }
 .report-wide, .report-form > p, .report-actions { grid-column: 1 / -1; }
 .report-heading { display: flex; align-items: center; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid #e0e4ed; }
 .report-heading p { margin: 4px 0 0; font-size: 12px; }

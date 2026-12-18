@@ -3,10 +3,12 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
 import PlazosExpediente from '@/components/PlazosExpediente.vue'
+import CartaAprobacionProyecto from '@/components/CartaAprobacionProyecto.vue'
+import type { CartaAprobacionProyectoDatos } from '@/types/api'
 
 type Tipo = { codigo: string; nombre: string; requiere_expediente: boolean }
 type Integrante = { id_docente: number; nombre: string; cargo: string }
-type Expediente = { id_expediente: number; codigo: string; tesista: string; estado_codigo: string; etapa_codigo: string; tipos_disponibles: string[]; id_designacion_propuesta: number | null; jurados: Integrante[]; asesores: Integrante[] }
+type Expediente = { id_expediente: number; codigo: string; tesista: string; estado_codigo: string; etapa_codigo: string; tipos_disponibles: string[]; id_designacion_propuesta: number | null; jurados: Integrante[]; asesores: Integrante[]; carta_aprobacion?: CartaAprobacionProyectoDatos | null }
 
 const router = useRouter()
 const route = useRoute()
@@ -39,7 +41,7 @@ const textosTipo: Record<string, { titulo: string; ayuda: string }> = {
   },
   aprobacion_proyecto: {
     titulo: 'Resolución de aprobación de proyecto',
-    ayuda: 'Seleccione un proyecto aprobado por sus tres jurados',
+    ayuda: 'Seleccione un proyecto pendiente de resolución de aprobación',
   },
   cambio_jurado: {
     titulo: 'Resolución de cambio de jurado',
@@ -165,6 +167,11 @@ onMounted(cargar)
             <p v-if="!cargando && !expedientesDisponibles.length" class="text-sm text-error">No hay proyectos disponibles para este tipo de resolución.</p>
           </div>
         </div>
+
+        <section v-if="tipo === 'aprobacion_proyecto' && expediente" aria-label="Carta de aprobación recibida">
+          <CartaAprobacionProyecto v-if="expediente.carta_aprobacion" :carta="expediente.carta_aprobacion" :codigo="expediente.codigo" />
+          <p v-else class="rounded-xl border border-outline-variant bg-surface-container-low p-4 text-sm text-on-surface-variant">No hay una carta de aprobación adjunta en este expediente.</p>
+        </section>
 
         <div v-if="tipo === 'otros'" class="space-y-2">
           <label class="text-xs uppercase tracking-wider text-outline">Asunto</label><input v-model.trim="asunto" maxlength="200" placeholder="Indique el motivo o asunto de la resolución" class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 outline-none focus:ring-2 focus:ring-primary/20" />

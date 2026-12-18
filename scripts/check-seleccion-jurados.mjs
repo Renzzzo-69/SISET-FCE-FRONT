@@ -10,6 +10,7 @@ const source = ts.transpileModule(descriptor.scriptSetup.content, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   transformers: { before: [() => file => ts.factory.updateSourceFile(file, file.statements.filter(node => !ts.isImportDeclaration(node)))] },
 }).outputText.replace('export {};', '')
+const clasificacion = new Function(ts.transpileModule(readFileSync(new URL('../src/utils/clasificacionDocentes.ts', import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText.replaceAll('export ', '') + '; return { coincideClasificacion, avisoCategoriaPresidente };')()
 let destino
 const ruta = { name: 'udi-jurados-propuesta', params: { id: '11' } }
 let fallo = false
@@ -32,10 +33,13 @@ const api = {
     assert.deepEqual([0, 1, 2].map((i) => formulario.get(`jurados[${i}][cargo]`)), ['Presidente', 'Secretario', 'Vocal'])
   },
 }
-const view = new Function('computed', 'ref', 'onMounted', 'useRoute', 'useRouter', 'api', 'axios', 'setTimeout', `${source}\nreturn { seleccionados, docentes, contexto, error, expedienteSeleccionado, cargarDatos, aviso, cargoOcupado, alternarDocente, validarSeleccion, seleccionBloqueada, cambiarSeleccion, cancelar, cargando, guardando, archivoPropuesta };`)(computed, ref, () => {}, () => ruta, () => ({ push: async valor => { destino = valor } }), api, axios, () => {})
+const view = new Function('computed', 'ref', 'onMounted', 'useRoute', 'useRouter', 'api', 'axios', 'setTimeout', 'coincideClasificacion', 'avisoCategoriaPresidente', `${source}\nreturn { seleccionados, docentes, contexto, error, expedienteSeleccionado, cargarDatos, aviso, cargoOcupado, alternarDocente, validarSeleccion, seleccionBloqueada, cambiarSeleccion, cancelar, cargando, guardando, archivoPropuesta, avisoPresidente };`)(computed, ref, () => {}, () => ruta, () => ({ push: async valor => { destino = valor } }), api, axios, () => {}, clasificacion.coincideClasificacion, clasificacion.avisoCategoriaPresidente)
 await view.cargarDatos(11)
 assert.equal(view.contexto.value.id, 11)
+view.docentes.value[0].categoria_docente = 'auxiliar'
 view.seleccionados.value = { 1: 'Presidente', 2: 'Secretario', 3: 'Vocal' }
+assert.match(view.avisoPresidente.value, /Auxiliar/)
+assert.match(view.avisoPresidente.value, /Puede continuar/)
 view.cargando.value = false
 const cuarto = { id: 4, no_seleccionable: false }
 assert.equal(view.seleccionBloqueada(cuarto), true)
@@ -55,6 +59,7 @@ await view.validarSeleccion()
 assert.match(view.aviso.value, /Adjunte el documento PDF/)
 view.archivoPropuesta.value = new File(['pdf'], 'propuesta.pdf')
 await view.validarSeleccion()
+assert.match(view.avisoPresidente.value, /Auxiliar/)
 assert.equal(posts, 1, 'Dos docentes de la escuela y uno externo permiten registrar la propuesta')
 view.docentes.value[2].id_escuela = 2
 await view.validarSeleccion()

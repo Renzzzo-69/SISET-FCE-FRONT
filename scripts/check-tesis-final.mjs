@@ -46,6 +46,7 @@ view.detalle.value = {
   id_expediente: 7,
   etapa_actual: { codigo: 'fase_tesis_informe_final' },
   estado_actual: { codigo: 'fase_tesis_habilitada' },
+  espera_tesis: { cumplida: true },
   tesista_1: { id_alumno: 5 },
   informes: [{ es_tesis: 0 }],
 }
@@ -66,6 +67,13 @@ view.detalle.value.tesista_1.id_alumno = 99
 assert.equal(view.puedeRegistrar.value, false, 'Un tesista ajeno no puede registrar')
 view.detalle.value.tesista_2 = { id_alumno: 5 }
 assert.equal(view.puedeRegistrar.value, true, 'El segundo tesista puede registrar')
+view.detalle.value.espera_tesis.cumplida = false
+assert.equal(view.puedeRegistrar.value, false, 'La espera bloquea el registro')
+view.registrar()
+assert.equal(rutas.length, 2, 'Se puede consultar el formulario bloqueado durante la espera')
+delete view.detalle.value.espera_tesis
+assert.equal(view.puedeRegistrar.value, false, 'Sin confirmación del backend no se permite registrar')
+view.detalle.value.espera_tesis = { cumplida: true }
 view.detalle.value.informes = []
 assert.equal(view.puedeRegistrar.value, false, 'El registro requiere un proyecto previo')
 console.log('OK: habilitación, titularidad y acceso al registro de tesis final.')

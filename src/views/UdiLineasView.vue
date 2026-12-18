@@ -3,12 +3,25 @@ import { computed, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
 import api from '@/services/api'
 
+interface Escuela {
+  id_escuela: number
+  nombre: string
+  estado: 0 | 1
+}
 interface Linea {
   id_linea_investigacion: number
   nombre: string
   estado: 0 | 1
+  escuelas: Escuela[]
 }
 const lineas = ref<Linea[]>([])
+const escuelas = ref<Escuela[]>([])
+const escuelasSeleccionadas = ref<number[]>([])
+const escuelasDisponibles = computed(() => {
+  const opciones = new Map(escuelas.value.map((escuela) => [escuela.id_escuela, escuela]))
+  seleccionada.value?.escuelas.forEach((escuela) => opciones.set(escuela.id_escuela, escuela))
+  return [...opciones.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+})
 const cargando = ref(true)
 const guardando = ref(false)
 const error = ref('')
@@ -42,7 +55,10 @@ watch([busqueda, estado], () => {
 function mensaje(e: unknown) {
   if (axios.isAxiosError(e)) {
     if (e.response?.status === 422)
-      return e.response.data.errors?.nombre?.[0] || 'Revise los datos ingresados.'
+      return (
+        (Object.values(e.response.data.errors ?? {}).flat()[0] as string) ||
+        'Revise los datos ingresados.'
+      )
     if (e.response?.status === 403)
       return 'No tiene permiso para gestionar líneas de investigación.'
   }
@@ -52,10 +68,12 @@ async function cargar() {
   cargando.value = true
   error.value = ''
   try {
-    const { data } = await api.get<Linea[]>('/lineas-investigacion', {
-      params: { estado: 'todos' },
-    })
-    lineas.value = data
+    const [listado, catalogo] = await Promise.all([
+      api.get<Linea[]>('/lineas-investigacion', { params: { estado: 'todos' } }),
+      api.get<Escuela[]>('/escuelas'),
+    ])
+    lineas.value = listado.data
+    escuelas.value = catalogo.data
     pagina.value = Math.min(pagina.value, paginas.value)
   } catch (e) {
     error.value = mensaje(e)
@@ -66,6 +84,7 @@ async function cargar() {
 function abrir(linea: Linea | null = null, accion: 'editar' | 'estado' = 'editar') {
   seleccionada.value = linea
   nombre.value = linea?.nombre ?? ''
+  escuelasSeleccionadas.value = linea?.escuelas.map((escuela) => escuela.id_escuela) ?? []
   modo.value = accion
   errorFormulario.value = ''
   aviso.value = ''
@@ -78,13 +97,17 @@ async function guardar() {
     errorFormulario.value = 'Ingrese un nombre de entre 1 y 50 caracteres.'
     return
   }
+  if (modo.value === 'editar' && !escuelasSeleccionadas.value.length) {
+    errorFormulario.value = 'Seleccione al menos una escuela para la línea.'
+    return
+  }
   guardando.value = true
   const linea = seleccionada.value
   try {
     const payload =
       modo.value === 'estado' && linea
         ? { nombre: linea.nombre, estado: linea.estado === 1 ? 0 : 1 }
-        : { nombre: nombre.value.trim() }
+        : { nombre: nombre.value.trim(), id_escuelas: escuelasSeleccionadas.value }
     const { data } = linea
       ? await api.put<{ data: Linea }>(
           `/lineas-investigacion/${linea.id_linea_investigacion}`,
@@ -111,10 +134,11 @@ async function guardar() {
 }
 function exportar() {
   const filas = [
-    ['ID', 'Nombre de línea', 'Estado'],
+    ['ID', 'Nombre de línea', 'Escuelas', 'Estado'],
     ...filtradas.value.map((l) => [
       String(l.id_linea_investigacion),
       l.nombre,
+      l.escuelas.map((escuela) => escuela.nombre).join(', '),
       l.estado === 1 ? 'Activo' : 'Inactivo',
     ]),
   ]
@@ -208,6 +232,7 @@ onMounted(cargar)
             <thead>
               <tr>
                 <th>Nombre de línea</th>
+                <th>Escuelas</th>
                 <th>Estado</th>
                 <th class="actions">Acciones</th>
               </tr>
@@ -217,6 +242,9 @@ onMounted(cargar)
                 <td>
                   <strong>{{ linea.nombre }}</strong
                   ><small>ID: {{ linea.id_linea_investigacion }}</small>
+                </td>
+                <td>
+                  {{ linea.escuelas.map((escuela) => escuela.nombre).join(', ') || 'Sin asignar' }}
                 </td>
                 <td>
                   <span class="badge" :class="{ inactive: !linea.estado }">{{
@@ -241,7 +269,7 @@ onMounted(cargar)
                 </td>
               </tr>
               <tr v-if="!visibles.length">
-                <td colspan="3" class="empty">
+                <td colspan="4" class="empty">
                   {{
                     lineas.length
                       ? 'No hay líneas que coincidan con los filtros.'
@@ -286,8 +314,24 @@ onMounted(cargar)
               required
               maxlength="50"
               :disabled="guardando" /></label
-          ><small>{{ nombre.length }}/50 caracteres</small></template
-        >
+          ><small>{{ nombre.length }}/50 caracteres</small>
+          <fieldset class="escuelas">
+            <legend>Escuelas de la línea</legend>
+            <small
+              >Seleccione una o varias. La línea aparecerá en la inscripción de sus tesistas.</small
+            >
+            <label v-for="escuela in escuelasDisponibles" :key="escuela.id_escuela">
+              <input
+                v-model="escuelasSeleccionadas"
+                type="checkbox"
+                :value="escuela.id_escuela"
+                :disabled="guardando"
+              />
+              {{ escuela.nombre }}{{ escuela.estado === 0 ? ' (inactiva)' : '' }}
+            </label>
+            <p v-if="!escuelasDisponibles.length">No hay escuelas disponibles para asignar.</p>
+          </fieldset>
+        </template>
         <p v-else>
           ¿Desea {{ seleccionada?.estado ? 'inactivar' : 'activar' }} «{{ seleccionada?.nombre }}»?
           Se conservarán sus registros asociados.
@@ -559,6 +603,46 @@ dialog::backdrop {
 dialog form {
   display: grid;
   gap: 20px;
+}
+.escuelas {
+  display: grid;
+  gap: 12px;
+  border: 1px solid #c5c6d1;
+  border-radius: 6px;
+  padding: 16px;
+}
+.escuelas legend {
+  font-size: 13px;
+  color: #283a70;
+}
+.escuelas label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.escuelas input {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: 0 0 1.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  cursor: pointer;
+}
+.escuelas input:checked {
+  color: white;
+  background: #283a70;
+  border-color: #283a70;
+}
+.escuelas input:checked::after {
+  content: '\2714';
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.escuelas input:focus-visible {
+  outline: 2px solid #006b5c;
+  outline-offset: 3px;
 }
 dialog h2 {
   font-size: 20px;

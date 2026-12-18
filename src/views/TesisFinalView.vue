@@ -31,7 +31,7 @@ const habilitada = computed(
     detalle.value?.etapa_actual?.codigo === 'fase_tesis_informe_final' &&
     detalle.value?.estado_actual?.codigo === 'fase_tesis_habilitada',
 )
-const puedeRegistrar = computed(() => {
+const puedeAbrirFormulario = computed(() => {
   const alumno = auth.usuario?.alumno?.id_alumno
   return (
     habilitada.value &&
@@ -41,6 +41,7 @@ const puedeRegistrar = computed(() => {
     Boolean(detalle.value?.informes.some((informe) => informe.es_tesis === 0))
   )
 })
+const puedeRegistrar = computed(() => puedeAbrirFormulario.value && detalle.value?.espera_tesis?.cumplida === true)
 const requisitos = computed(() => [
   {
     nombre: 'Proyecto aprobado',
@@ -127,7 +128,7 @@ async function cargar() {
   }
 }
 function registrar() {
-  if (!puedeRegistrar.value || !detalle.value) return
+  if (!puedeAbrirFormulario.value || !detalle.value) return
   return router.push({
     name: 'expedientes-detalle',
     params: { id: detalle.value.id_expediente },
@@ -163,21 +164,21 @@ onMounted(cargar)
       <RouterLink :to="{ name: 'expedientes-nuevo' }">Registrar expediente</RouterLink>
     </div>
     <div v-else class="phase-grid">
-      <article class="card phase-card" :class="{ enabled: habilitada, 'in-progress': faseIniciada }">
+      <article class="card phase-card" :class="{ enabled: puedeRegistrar, 'in-progress': faseIniciada }">
         <header class="card-heading">
           <span class="material-symbols-outlined" aria-hidden="true">{{
-            habilitada ? 'check_circle' : faseIniciada ? 'hourglass_top' : 'lock'
+            puedeRegistrar ? 'check_circle' : habilitada || faseIniciada ? 'hourglass_top' : 'lock'
           }}</span
           ><span>Estado Actual</span>
         </header>
         <div class="card-body">
           <span class="phase-icon material-symbols-outlined" aria-hidden="true">{{
-            habilitada ? 'check_circle' : faseIniciada ? 'hourglass_top' : 'lock'
+            puedeRegistrar ? 'check_circle' : habilitada || faseIniciada ? 'hourglass_top' : 'lock'
           }}</span>
           <h2>
             {{
               habilitada
-                ? 'Fase habilitada'
+                ? puedeRegistrar ? 'Fase habilitada' : 'Periodo mínimo en curso'
                 : faseIniciada
                   ? 'Fase de tesis en curso'
                   : 'Fase bloqueada'
@@ -186,7 +187,7 @@ onMounted(cargar)
           <p>
             {{
               habilitada
-                ? 'El expediente tiene habilitada la fase de tesis. Puede proceder con el registro del informe final.'
+                ? detalle.espera_tesis?.mensaje ?? 'No se pudo confirmar el periodo mínimo de espera.'
                 : faseIniciada
                   ? 'El informe final ya ingresó a evaluación. Consulte sus rondas y el historial del expediente.'
                   : 'No es posible continuar. Revise los requisitos pendientes a continuación.'
@@ -203,11 +204,12 @@ onMounted(cargar)
               </dd>
             </div>
           </dl>
-          <button class="register-button" :disabled="!puedeRegistrar" @click="registrar">
+          <button v-if="puedeAbrirFormulario && !puedeRegistrar" type="button" @click="cargarDetalle">Actualizar estado del periodo</button>
+          <button class="register-button" :disabled="!puedeAbrirFormulario" @click="registrar">
             <span class="material-symbols-outlined" aria-hidden="true">{{
               puedeRegistrar ? 'upload_file' : 'block'
             }}</span
-            >Registrar informe final
+            >{{ puedeRegistrar ? 'Registrar informe final' : 'Ver formulario de tesis' }}
           </button>
         </div>
       </article>

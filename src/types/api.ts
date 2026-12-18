@@ -78,6 +78,11 @@ export interface EstadoExpedienteActual {
 
 export interface InformeExpediente {
   id_informe_proyecto_tesis: number
+  id_area_investigacion?: number | null
+  id_sublinea_investigacion?: number | null
+  area_nombre?: string | null
+  linea_nombre?: string | null
+  sublinea_nombre?: string | null
   id_asesor?: number | null
   id_coasesor?: number | null
   version: number
@@ -86,6 +91,7 @@ export interface InformeExpediente {
   turnitin: number | null
   archivo_adjunto: string | null
   archivo_formato: 'pdf' | 'docx' | null
+  archivo_word?: string | null
   carta_aceptacion_asesor: string | null
   carta_aceptacion_formato: 'pdf' | 'docx' | null
   estado: 0 | 1
@@ -236,7 +242,15 @@ export interface RevisionDocumentariaResponse {
   data: RevisionDocumentariaConsulta
 }
 
+export interface CartaAprobacionProyectoDatos {
+  archivo: string
+  fecha: string
+  justificacion: string | null
+  por_vencimiento: boolean
+}
+
 export interface ExpedienteDetalle {
+  espera_tesis?: { cumplida: boolean; inicio: string | null; habilitada_desde: string | null; duracion: number | null; mensaje: string }
   id_expediente: number
   cod_expediente: string
   solicitud_adjunta: string | null

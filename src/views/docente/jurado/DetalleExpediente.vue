@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import axios from 'axios'
 import { useRouter } from 'vue-router'
 import api, { descargarDocumentoPrivado, verDocumentoPrivado } from '@/services/api'
 import PlazosExpediente from '@/components/PlazosExpediente.vue'
@@ -22,6 +23,14 @@ type Jurado = Persona & {
   }>
 }
 type Detalle = {
+  aprobacion_proyecto?: {
+    es_presidente: boolean
+    puede_subir: boolean
+    requiere_justificacion: boolean
+    motivo: string
+    vencimiento: string | null
+    documento: { archivo: string; fecha: string; justificacion: string | null; por_vencimiento: boolean } | null
+  } | null
   expediente: {
     id: number
     codigo: string
@@ -38,6 +47,7 @@ type Detalle = {
     version: number
     turnitin: number
     archivo: string
+    archivo_word?: string | null
     formato: 'pdf' | 'docx' | null
     fecha_revision: string | null
   }
@@ -74,13 +84,22 @@ const errorObservaciones = ref('')
 const errorAprobacion = ref('')
 const aprobacionExitosa = ref('')
 const aviso = ref('')
+const archivoAprobacion = ref<File | null>(null)
+const justificacionAprobacion = ref('')
+const errorDocumentoAprobacion = ref('')
+const subiendoAprobacion = ref(false)
 const label = computed(() => (props.kind === 'proyecto' ? 'Proyecto' : 'Tesis'))
 const aprobada = computed(() => props.status === 'aprobada')
 const progressWidth = computed(() => (aprobada.value ? '100%' : '66%'))
 const esperandoSubsanacion = computed(() => Boolean(detalle.value?.mi_revision?.esperando_subsanacion))
 const limiteRondasAlcanzado = computed(() => (detalle.value?.mi_revision?.ronda ?? 0) >= 3)
+const faseEvaluacionActiva = computed(() =>
+  detalle.value?.expediente?.etapa_codigo === (props.kind === 'proyecto' ? 'revision_jurados_proyecto' : 'revision_jurados_tesis_final')
+  && ['en_revision', 'observado', 'pendiente_subsanacion'].includes(detalle.value?.expediente?.estado_codigo ?? ''),
+)
 const evaluacionBloqueada = computed(() =>
-  detalle.value?.mi_revision?.veredicto === 'Aprobado'
+  !faseEvaluacionActiva.value
+  || detalle.value?.mi_revision?.veredicto === 'Aprobado'
   || esperandoSubsanacion.value
   || limiteRondasAlcanzado.value,
 )
@@ -134,6 +153,7 @@ async function descargarDocumentoRonda(ruta: string, nombre: string) {
 }
 
 async function registrarEvaluacion(veredicto: 'Aprobado' | 'Observado') {
+  if (!faseEvaluacionActiva.value) return
   if (esperandoSubsanacion.value) {
     aviso.value = 'Debe esperar a que el tesista subsane las observaciones de la ronda actual.'
     mostrarObservaciones.value = false
@@ -172,7 +192,7 @@ async function registrarEvaluacion(veredicto: 'Aprobado' | 'Observado') {
     archivoObservaciones.value = null
     if (veredicto === 'Observado') mostrarObservacionEnviada.value = true
     await cargar()
-    if (veredicto === 'Aprobado' && data.aprobado_por_terna) {
+    if (veredicto === 'Aprobado' && data.aprobado_por_terna && props.kind === 'tesis') {
       aprobacionExitosa.value = data.message
     } else {
       aviso.value = data.message
@@ -207,6 +227,7 @@ async function registrarEvaluacion(veredicto: 'Aprobado' | 'Observado') {
 }
 
 function abrirObservaciones() {
+  if (!faseEvaluacionActiva.value) return
   if (esperandoSubsanacion.value) {
     aviso.value = 'Debe esperar a que el tesista subsane las observaciones de la ronda actual.'
     return
@@ -223,6 +244,7 @@ function abrirObservaciones() {
 }
 
 function abrirAprobacion() {
+  if (!faseEvaluacionActiva.value) return
   if (esperandoSubsanacion.value) {
     aviso.value = 'Debe esperar a que el tesista subsane las observaciones de la ronda actual.'
     return
@@ -248,6 +270,49 @@ async function cerrarAprobacionExitosa() {
 function seleccionarArchivo(event: Event) {
   const input = event.target as HTMLInputElement
   archivoObservaciones.value = input.files?.[0] ?? null
+}
+
+function seleccionarDocumentoAprobacion(event: Event) {
+  const entrada = event.target as HTMLInputElement
+  const archivo = entrada.files?.[0] ?? null
+  errorDocumentoAprobacion.value = ''
+  archivoAprobacion.value = null
+  if (archivo && (archivo.type !== 'application/pdf' || archivo.size > 30 * 1024 * 1024)) {
+    errorDocumentoAprobacion.value = 'Seleccione un documento PDF de hasta 30 MiB.'
+    entrada.value = ''
+    return
+  }
+  archivoAprobacion.value = archivo
+}
+
+async function registrarDocumentoAprobacion() {
+  if (subiendoAprobacion.value || procesando.value || !detalle.value?.aprobacion_proyecto?.puede_subir) return
+  errorDocumentoAprobacion.value = ''
+  if (!archivoAprobacion.value) {
+    errorDocumentoAprobacion.value = 'Adjunte el documento de aprobación en PDF.'
+    return
+  }
+  if (detalle.value.aprobacion_proyecto.requiere_justificacion && justificacionAprobacion.value.trim().length < 20) {
+    errorDocumentoAprobacion.value = 'Explique la aprobación por falta de respuesta en al menos 20 caracteres.'
+    return
+  }
+  subiendoAprobacion.value = true
+  try {
+    const datos = new FormData()
+    datos.append('archivo', archivoAprobacion.value)
+    if (detalle.value.aprobacion_proyecto.requiere_justificacion) datos.append('justificacion', justificacionAprobacion.value.trim())
+    const { data } = await api.post(`/docente/expedientes/${props.id}/aprobacion-proyecto`, datos)
+    aviso.value = data.message
+    archivoAprobacion.value = null
+    justificacionAprobacion.value = ''
+    await cargar()
+  } catch (causa) {
+    errorDocumentoAprobacion.value = axios.isAxiosError(causa)
+      ? Object.values(causa.response?.data?.errors ?? {}).flat().join(' ') || causa.response?.data?.message || 'No se pudo registrar el documento.'
+      : 'No se pudo registrar el documento.'
+  } finally {
+    subiendoAprobacion.value = false
+  }
 }
 
 async function descargarPlantilla() {
@@ -278,7 +343,12 @@ async function cargar() {
     cargando.value = false
   }
 }
-watch(() => [props.id, props.kind, props.responsibility], cargar, { immediate: true })
+watch(() => [props.id, props.kind, props.responsibility], () => {
+  archivoAprobacion.value = null
+  justificacionAprobacion.value = ''
+  errorDocumentoAprobacion.value = ''
+  return cargar()
+}, { immediate: true })
 </script>
 
 <template>
@@ -578,6 +648,29 @@ watch(() => [props.id, props.kind, props.responsibility], cargar, { immediate: t
           </div>
         </article>
 
+        <section v-if="kind === 'proyecto' && detalle.aprobacion_proyecto" class="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6">
+          <h2 class="text-lg font-bold text-primary">Documento de aprobación del proyecto</h2>
+          <p class="mt-2 text-sm text-on-surface-variant" role="status">{{ detalle.aprobacion_proyecto.motivo }}</p>
+          <p v-if="detalle.aprobacion_proyecto.vencimiento" class="mt-2 text-sm">Plazo de los jurados sin respuesta: {{ fecha(detalle.aprobacion_proyecto.vencimiento) }}</p>
+          <template v-if="detalle.aprobacion_proyecto.documento">
+            <p v-if="detalle.aprobacion_proyecto.documento.por_vencimiento" class="mt-3 text-sm"><strong>Aprobación por vencimiento del plazo.</strong> {{ detalle.aprobacion_proyecto.documento.justificacion }}</p>
+            <button type="button" class="mt-4 rounded-lg border border-primary px-4 py-2 font-bold text-primary" @click="descargarDocumentoRonda(detalle.aprobacion_proyecto.documento.archivo, 'aprobacion-proyecto')">Descargar aprobación</button>
+          </template>
+          <form v-else-if="responsibility === 'jurado' && detalle.aprobacion_proyecto.es_presidente" class="mt-4" :aria-busy="subiendoAprobacion" @submit.prevent="registrarDocumentoAprobacion">
+            <fieldset :disabled="subiendoAprobacion || procesando || !detalle.aprobacion_proyecto.puede_subir" class="space-y-4 disabled:opacity-60">
+              <label class="block text-sm font-bold text-primary">Documento de aprobación (PDF, máximo 30 MiB)
+                <input type="file" accept=".pdf,application/pdf" required class="mt-2 block w-full rounded-lg border border-outline-variant p-3 font-normal" @change="seleccionarDocumentoAprobacion">
+              </label>
+              <label v-if="detalle.aprobacion_proyecto.requiere_justificacion" class="block text-sm font-bold text-primary">Justificación por falta de respuesta de los jurados
+                <textarea v-model="justificacionAprobacion" required minlength="20" maxlength="5000" rows="4" class="mt-2 block w-full rounded-lg border border-outline-variant p-3 font-normal" placeholder="Explique por qué corresponde aprobar el proyecto una vez vencido el plazo de evaluación."></textarea>
+              </label>
+              <button type="submit" class="rounded-lg bg-primary px-5 py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" :disabled="subiendoAprobacion || !detalle.aprobacion_proyecto.puede_subir">{{ subiendoAprobacion ? 'Registrando…' : 'Registrar aprobación y enviar a Secretaría' }}</button>
+            </fieldset>
+            <p v-if="errorDocumentoAprobacion" class="mt-3 text-sm text-error" role="alert">{{ errorDocumentoAprobacion }}</p>
+            <button v-if="!detalle.aprobacion_proyecto.puede_subir" type="button" class="mt-4 font-bold text-primary underline" @click="cargar">Actualizar estado de las evaluaciones</button>
+          </form>
+        </section>
+
         <div v-if="esperandoSubsanacion" class="rounded-xl border border-tertiary/30 bg-tertiary-container/10 p-4 text-tertiary">
           <div class="flex items-start gap-3">
             <span class="material-symbols-outlined">hourglass_top</span>
@@ -595,6 +688,7 @@ watch(() => [props.id, props.kind, props.responsibility], cargar, { immediate: t
             class="h-11 px-5 border border-primary text-primary rounded-lg font-bold flex items-center justify-center gap-2"
             @click="verInforme"
             ><span class="material-symbols-outlined">{{ detalle.informe.formato === 'pdf' ? 'visibility' : 'download' }}</span>{{ detalle.informe.formato === 'pdf' ? 'Ver informe' : 'Descargar informe' }}</button>
+          <button v-if="detalle.informe.archivo_word" type="button" class="h-11 px-5 border border-primary text-primary rounded-lg font-bold" @click="descargarDocumentoRonda(`/api/expedientes/${id}/informes/${detalle.informe.id}/documento?formato=docx`, `proyecto-word-${detalle.informe.version}`)">Descargar Word</button>
           <template v-if="responsibility === 'jurado'">
             <button type="button" class="h-11 px-5 border border-tertiary text-tertiary rounded-lg font-bold flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50" :disabled="evaluacionBloqueada" :title="esperandoSubsanacion ? 'Espere la subsanación del tesista' : (limiteRondasAlcanzado ? 'Se alcanzó el máximo de tres rondas' : undefined)" @click="abrirObservaciones">
               <span class="material-symbols-outlined">edit_note</span>Realizar observaciones
@@ -629,6 +723,7 @@ watch(() => [props.id, props.kind, props.responsibility], cargar, { immediate: t
           </div>
 
           <div class="p-6">
+            <p v-if="kind === 'tesis'" class="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-primary" role="note">Las observaciones deben referirse al contenido del informe final. El título, área, línea y sublínea del proyecto aprobado se conservan; no corresponde solicitar cambios de esos datos durante la fase de tesis.</p>
             <div v-if="errorObservaciones" class="mb-4 rounded-xl border border-error/20 bg-error-container p-3 text-sm font-medium text-error">
               {{ errorObservaciones }}
             </div>

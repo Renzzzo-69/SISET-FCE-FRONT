@@ -125,6 +125,7 @@ const documentos = computed(() => {
     if (!item.archivo_adjunto || item.estado !== 1) continue
     const tipo = item.es_tesis ? 'Tesis' : 'Proyecto de tesis'
     items.push({ nombre: `${tipo} · versión ${item.version}`, ruta: item.archivo_adjunto, tipo, version: item.version })
+    if (item.archivo_word) items.push({ nombre: `${tipo} · Word · versión ${item.version}`, ruta: item.archivo_word, tipo, version: item.version })
   }
   for (const item of documentosSubsanados.value) {
     items.push({

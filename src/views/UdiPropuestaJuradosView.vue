@@ -4,6 +4,7 @@ import axios from 'axios'
 import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/services/api'
+import { condicionesDocentes, categoriasDocentes, etiquetaClasificacion, coincideClasificacion, avisoCategoriaPresidente } from '@/utils/clasificacionDocentes'
 
 type Expediente = { id: number; codigo: string; tesista: string; estado: string; estado_codigo: string }
 type Contexto = Expediente & { titulo: string; escuela: string; id_escuela: number; linea_investigacion: string | null; asesor: string; coasesor: string | null }
@@ -18,6 +19,8 @@ type Docente = {
   especialidades: string[]
   carga: number
   estado_carga: 'Asesor' | 'Disponible' | 'Moderado' | 'Sobrecargado'
+  condicion_laboral?: string | null
+  categoria_docente?: string | null
   no_seleccionable: boolean
   misma_escuela: boolean
   coincide_especialidad: boolean
@@ -49,6 +52,8 @@ const areas = ref<Catalogo[]>([])
 const busqueda = ref('')
 const escuelaSeleccionada = ref<number | ''>('')
 const areaSeleccionada = ref<number | ''>('')
+const condicionSeleccionada = ref('')
+const categoriaSeleccionada = ref('')
 const seleccionados = ref<Record<number, string>>({})
 const archivoPropuesta = ref<File | null>(null)
 
@@ -59,12 +64,19 @@ const docentesFiltrados = computed(() => {
     const coincideNombre = !termino || docente.nombre.toLocaleLowerCase('es').includes(termino)
     const coincideEscuela = escuelaSeleccionada.value === '' || docente.id_escuela === escuelaSeleccionada.value
     const coincideArea = areaSeleccionada.value === '' || docente.id_area === areaSeleccionada.value
-    return coincideNombre && coincideEscuela && coincideArea
+    return coincideNombre && coincideEscuela && coincideArea &&
+      coincideClasificacion(docente.condicion_laboral, condicionSeleccionada.value) &&
+      coincideClasificacion(docente.categoria_docente, categoriaSeleccionada.value)
   })
 })
 
 const cantidadSeleccionados = computed(() => Object.keys(seleccionados.value).length)
 const docentesSeleccionados = computed(() => docentes.value.filter((docente) => docente.id in seleccionados.value))
+
+const avisoPresidente = computed(() => {
+  const presidente = docentesSeleccionados.value.find((docente) => seleccionados.value[docente.id] === 'Presidente')
+  return presidente ? avisoCategoriaPresidente(presidente.categoria_docente) : ''
+})
 
 async function cargarDatos(id?: number | null) {
   cargando.value = true
@@ -261,6 +273,8 @@ onMounted(() => {
       <div v-else class="p-card-padding text-center text-on-surface-variant">{{ cargando ? 'Cargando contexto del proyecto...' : error ? 'No se pudo consultar el contexto del expediente.' : 'No hay expedientes pendientes de propuesta de jurados.' }}</div>
     </div>
 
+    <p v-if="avisoPresidente" role="status" class="mb-4 rounded-xl border border-tertiary/40 bg-tertiary-container p-4 text-on-tertiary-container">{{ avisoPresidente }}</p>
+
     <div class="bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-sm mb-6 p-card-padding">
       <h3 class="font-headline-sm text-headline-sm text-primary mb-4 flex items-center gap-2"><span class="material-symbols-outlined">filter_list</span>Criterios de Búsqueda de Jurados</h3>
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -276,6 +290,12 @@ onMounted(() => {
           <label class="font-label-md text-label-md text-on-surface-variant mb-1 block">Área de investigación</label>
           <select v-model="areaSeleccionada" class="w-full px-3 py-2 bg-white border border-outline-variant rounded-lg"><option value="">Todas</option><option v-for="area in areas" :key="area.id" :value="area.id">{{ area.nombre }}</option></select>
         </div>
+        <label class="font-label-md text-label-md text-on-surface-variant">Condición laboral
+          <select v-model="condicionSeleccionada" class="mt-1 w-full px-3 py-2 bg-white border border-outline-variant rounded-lg"><option value="">Todas</option><option v-for="(nombre, valor) in condicionesDocentes" :key="valor" :value="valor">{{ nombre }}</option><option value="sin_registrar">Sin registrar</option></select>
+        </label>
+        <label class="font-label-md text-label-md text-on-surface-variant">Categoría docente
+          <select v-model="categoriaSeleccionada" class="mt-1 w-full px-3 py-2 bg-white border border-outline-variant rounded-lg"><option value="">Todas</option><option v-for="(nombre, valor) in categoriasDocentes" :key="valor" :value="valor">{{ nombre }}</option><option value="sin_registrar">Sin registrar</option></select>
+        </label>
       </div>
     </div>
 
@@ -304,7 +324,7 @@ onMounted(() => {
           <tbody class="divide-y divide-outline-variant/20">
             <tr v-for="docente in docentesFiltrados" :key="docente.id" :class="docente.no_seleccionable ? 'bg-surface-container-high/20 opacity-60' : 'hover:bg-surface-container-low'">
               <td class="px-6 py-4 text-right"><input type="checkbox" :disabled="seleccionBloqueada(docente)" class="w-5 h-5 rounded" :checked="docente.id in seleccionados" :aria-label="`Seleccionar a ${docente.nombre}`" @change="cambiarSeleccion(docente, $event)"></td>
-              <td class="px-6 py-4"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-full flex items-center justify-center font-bold bg-secondary-fixed text-on-secondary-fixed">{{ docente.iniciales }}</div><div><p class="font-bold">{{ docente.nombre }}</p><p class="text-xs text-on-surface-variant">{{ docente.escuela }} · {{ docente.especialidades.join(', ') || docente.area }}</p><p v-if="docente.coincide_especialidad" class="text-xs font-bold text-secondary">Especialidad afín</p></div></div></td>
+              <td class="px-6 py-4"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-full flex items-center justify-center font-bold bg-secondary-fixed text-on-secondary-fixed">{{ docente.iniciales }}</div><div><p class="font-bold">{{ docente.nombre }}</p><p class="text-xs text-on-surface-variant">{{ docente.escuela }} · {{ docente.especialidades.join(', ') || docente.area }}</p><p class="text-xs text-on-surface-variant">{{ etiquetaClasificacion(docente.condicion_laboral) }} · {{ etiquetaClasificacion(docente.categoria_docente) }}</p><span v-if="docente.categoria_docente === 'principal'" class="mt-1 inline-block rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">Principal · sugerido para presidir</span><p v-if="docente.coincide_especialidad" class="text-xs font-bold text-secondary">Especialidad afín</p></div></div></td>
               <td class="px-6 py-4 text-center"><span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container text-on-surface-variant text-sm"><span class="status-dot" :class="docente.estado_carga === 'Disponible' ? 'bg-green-500' : docente.estado_carga === 'Moderado' ? 'bg-yellow-500' : 'bg-error'"></span>{{ docente.estado_carga === 'Asesor' ? 'Asesor del proyecto' : `${docente.estado_carga} (${docente.carga})` }}</span></td>
               <td class="px-6 py-4"><select v-model="seleccionados[docente.id]" :disabled="docente.no_seleccionable || !(docente.id in seleccionados)" class="w-full bg-white border border-outline-variant rounded-lg text-sm"><option value="">Seleccionar cargo...</option><option v-for="rol in roles" :key="rol" :value="rol" :disabled="cargoOcupado(rol, docente.id)">{{ rol }}</option></select></td>
             </tr>

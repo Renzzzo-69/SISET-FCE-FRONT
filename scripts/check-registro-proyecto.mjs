@@ -23,9 +23,14 @@ const source = ts
   .outputText.replace('export {};', '')
 let fail = true
 let sent
+let consultaCatalogos
 const auth = { tieneRol: () => true, usuario: { alumno: { id_alumno: 7 } }, expedientes: [], sincronizarExpedientes: (data) => { auth.expedientes = data } }
 const api = {
-  get: async () => {
+  get: async (url, config) => {
+    if (url === '/informes-tesis/catalogos') {
+      consultaCatalogos = config
+      return { data: { codigo_expediente: 'EXP-2026-007', areas: [], lineas: [], sublineas: [], docentes: [] } }
+    }
     if (fail) throw new Error('Sin conexión')
     return {
       data: [
@@ -48,7 +53,7 @@ const view = new Function(
   'useRouter',
   'api',
   'axios',
-  `${source}; return { formulario, catalogos, sublineasDisponibles, actualizarLinea, cargarCandidatos, candidatos, mensajeCandidatos, incluirCoTesista, confirmaciones, registrarExpediente, errores, coasesoresDisponibles, asesoresDisponibles, incluirCoasesor, camposVisitados };`,
+  `${source}; return { formulario, codigoExpediente, catalogos, sublineasDisponibles, actualizarLinea, cargarCatalogos, cargarCandidatos, candidatos, mensajeCandidatos, incluirCoTesista, confirmaciones, registrarExpediente, errores, coasesoresDisponibles, asesoresDisponibles, incluirCoasesor, camposVisitados };`,
 )(
   ref,
   reactive,
@@ -75,6 +80,9 @@ fail = false
 await view.cargarCandidatos()
 assert.equal(view.candidatos.value[0].id_alumno, 8)
 assert.equal(view.mensajeCandidatos.value, '')
+await view.cargarCatalogos()
+assert.deepEqual(consultaCatalogos.params, { inscripcion: 1 })
+assert.equal(view.codigoExpediente.value, 'EXP-2026-007')
 view.catalogos.value = {
   areas: [{ id_area_investigacion: 1 }],
   docentes: [{ id_docente: 1, puede_asesorar: true }],
@@ -95,7 +103,6 @@ view.actualizarLinea()
 assert.equal(view.formulario.id_sublinea_investigacion, null)
 const pdf = new File(['%PDF-1.4'], 'prueba.pdf', { type: 'application/pdf' })
 Object.assign(view.formulario, {
-  cod_expediente: 'EXP-TEST',
   id_co_tesista: 8,
   id_area_investigacion: 1,
   id_sublinea_investigacion: 4,
@@ -104,16 +111,31 @@ Object.assign(view.formulario, {
   resumen: 'Resumen',
   solicitud_adjunta: pdf,
   proyecto_adjunto: pdf,
+  proyecto_word: new File(['word'], 'proyecto.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }),
 })
 view.incluirCoTesista.value = true
 Object.assign(view.confirmaciones, { normativas: true, documentos: true })
 await view.registrarExpediente()
 assert.deepEqual(view.errores.value, {})
 assert.equal(sent.get('id_tesista'), '7')
+assert.equal(sent.has('cod_expediente'), false)
+assert.equal(sent.get('proyecto_adjunto').name, 'prueba.pdf')
+assert.equal(sent.get('proyecto_word').name, 'proyecto.docx')
 assert.equal(sent.get('id_co_tesista'), '8')
 assert.equal(sent.get('id_linea_investigacion'), '2')
 assert.equal(sent.get('id_sublinea_investigacion'), '4')
 assert.equal(sent.has('carta_aceptacion_asesor'), false)
+const wordValido = view.formulario.proyecto_word
+view.formulario.proyecto_word = null
+sent = null
+await view.registrarExpediente()
+assert.ok(view.errores.value.proyecto_word)
+assert.equal(sent, null)
+view.formulario.proyecto_word = pdf
+await view.registrarExpediente()
+assert.ok(view.errores.value.proyecto_word)
+assert.equal(sent, null)
+view.formulario.proyecto_word = wordValido
 console.log('OK: candidatos y reintento, línea/sublínea, ambos tesistas y envío sin carta.')
 
 view.catalogos.value.docentes.push({ id_docente: 2, puede_asesorar: false })

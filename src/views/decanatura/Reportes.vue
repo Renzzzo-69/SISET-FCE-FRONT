@@ -2,9 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import type ExcelJS from 'exceljs'
 import api from '@/services/api'
+import axios from 'axios'
+
+defineOptions({ name: 'ReportesDecanatura' })
 
 interface Item { nombre: string; total: number }
-interface Fila { expediente: string; tesista: string; escuela: string; etapa: string; estado: string; situacion: string; fecha: string }
+interface Fila { expediente: string; tesista: string; co_tesista: string | null; proyecto: string | null; escuela: string; etapa: string; estado: string; situacion: string; fecha: string }
 interface Reporte {
   metricas: { total: number; activos: number; inactivos: number; finalizados: number; porcentaje_finalizados: number; escuelas: number }
   distribuciones: { escuelas: Item[]; etapas: Item[]; estados: Item[] }
@@ -14,6 +17,9 @@ interface Reporte {
 const vacio: Reporte = { metricas: { total: 0, activos: 0, inactivos: 0, finalizados: 0, porcentaje_finalizados: 0, escuelas: 0 }, distribuciones: { escuelas: [], etapas: [], estados: [] }, catalogos: { escuelas: [], etapas: [] }, expedientes: [] }
 const reporte = ref<Reporte>(vacio)
 const filtros = ref({ id_escuela: '', situacion: '', etapa: '', desde: '', hasta: '' })
+const filtrosAplicados = ref({ ...filtros.value })
+const exportando = ref(false)
+let ultimaCarga = 0
 const cargando = ref(true), error = ref(''), mesesGrafico = ref('6'), pagina = ref(1)
 const porPagina = 10
 const porcentajeActivos = computed(() => reporte.value.metricas.total ? Math.round(reporte.value.metricas.activos * 100 / reporte.value.metricas.total) : 0)
@@ -39,20 +45,34 @@ const tendencia = computed(() => {
 })
 const maxTendencia = computed(() => Math.max(1, ...tendencia.value.map(i => i.total)))
 const puntos = computed(() => tendencia.value.map((i,j,a) => ({...i, x: a.length === 1 ? 50 : 6+j*88/(a.length-1), y: 88-i.total*70/maxTendencia.value})))
-const linea = computed(() => puntos.value.map(p => `${p.x},${p.y}`).join(' '))
-const area = computed(() => `6,94 ${linea.value} 94,94`)
 
 async function cargar() {
+  const carga = ++ultimaCarga
+  const seleccion = { ...filtros.value }
   cargando.value = true; error.value = ''; pagina.value = 1
-  try { const params = Object.fromEntries(Object.entries(filtros.value).filter(([,v]) => v !== '')); reporte.value = (await api.get<Reporte>('/decanatura/reportes',{params})).data }
-  catch (e:any) { error.value = e.response?.data?.message ?? 'No se pudo cargar el reporte analítico.' }
-  finally { cargando.value = false }
+  try {
+    const params = Object.fromEntries(Object.entries(seleccion).filter(([,v]) => v !== ''))
+    const { data } = await api.get<Reporte>('/decanatura/reportes', { params })
+    if (carga !== ultimaCarga) return
+    reporte.value = data; filtrosAplicados.value = seleccion
+  }
+  catch (e: unknown) {
+    if (carga === ultimaCarga) error.value = (axios.isAxiosError(e) && e.response?.data?.message) || 'No se pudo cargar el reporte analítico.'
+  }
+  finally { if (carga === ultimaCarga) cargando.value = false }
 }
 function limpiar() { filtros.value = {id_escuela:'',situacion:'',etapa:'',desde:'',hasta:''}; cargar() }
 function situacion(v:string) { filtros.value.situacion = filtros.value.situacion === v ? '' : v; cargar() }
 function escuela(nombre:string) { const i=reporte.value.catalogos.escuelas.find(x=>x.nombre===nombre); if(i){ filtros.value.id_escuela=String(i.id); cargar() } }
 function etapa(nombre:string) { const i=reporte.value.catalogos.etapas.find(x=>x.nombre===nombre); if(i){ filtros.value.etapa=i.codigo; cargar() } }
 async function exportar() {
+  if (cargando.value || exportando.value || error.value || !reporte.value.expedientes.length) return
+  exportando.value = true
+  try {
+  // Se exporta una sola instantánea aunque el usuario actualice los filtros mientras se genera el archivo.
+  const datosReporte = reporte.value
+  const seleccion = { ...filtrosAplicados.value }
+  const datosEtapas = etapasVisibles.value
   const { default: ExcelJS } = await import('exceljs')
   const libro = new ExcelJS.Workbook()
   libro.creator = 'SISET-FCE · Decanatura'; libro.created = new Date()
@@ -69,24 +89,27 @@ async function exportar() {
   resumen.columns=[{width:26},{width:18},{width:5},{width:26},{width:18},{width:5}]
   titulo(resumen,'SISET-FCE  |  REPORTE EJECUTIVO DE DECANATURA',`Generado el ${new Date().toLocaleString('es-PE')} · Información según filtros del dashboard`,6)
   resumen.mergeCells('A4:F4'); resumen.getCell('A4').value='INDICADORES PRINCIPALES'; resumen.getCell('A4').font={bold:true,color:{argb:azul},size:13}; resumen.getCell('A4').alignment={horizontal:'left'}
-  const indicadores=[['TOTAL DE EXPEDIENTES',reporte.value.metricas.total,azul],['EXPEDIENTES ACTIVOS',reporte.value.metricas.activos,turquesa],['EXPEDIENTES INACTIVOS',reporte.value.metricas.inactivos,'64748B'],['FINALIZADOS',reporte.value.metricas.finalizados,'0284C7'],['AVANCE GENERAL',`${reporte.value.metricas.porcentaje_finalizados}%`,naranja],['ESCUELAS REPRESENTADAS',reporte.value.metricas.escuelas,'7C3AED']]
+  const indicadores=[['TOTAL DE EXPEDIENTES',datosReporte.metricas.total,azul],['EXPEDIENTES ACTIVOS',datosReporte.metricas.activos,turquesa],['EXPEDIENTES INACTIVOS',datosReporte.metricas.inactivos,'64748B'],['FINALIZADOS',datosReporte.metricas.finalizados,'0284C7'],['AVANCE GENERAL',`${datosReporte.metricas.porcentaje_finalizados}%`,naranja],['ESCUELAS REPRESENTADAS',datosReporte.metricas.escuelas,'7C3AED']]
   indicadores.forEach((i,index)=>{ const col=(index%2)*3+1,row=6+Math.floor(index/2)*3; resumen.mergeCells(row,col,row,col+1); const c=resumen.getCell(row,col); c.value=i[0]; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:String(i[2])}}; c.font={bold:true,color:{argb:blanco}}; c.alignment={horizontal:'center',vertical:'middle'}; resumen.getRow(row).height=24; resumen.mergeCells(row+1,col,row+1,col+1); const v=resumen.getCell(row+1,col); v.value=i[1] as string|number; v.fill={type:'pattern',pattern:'solid',fgColor:{argb:'F8FAFC'}}; v.font={bold:true,size:22,color:{argb:String(i[2])}}; v.alignment={horizontal:'center',vertical:'middle'}; v.border=borde; resumen.getRow(row+1).height=35 })
   resumen.mergeCells('A16:F16'); resumen.getCell('A16').value='FILTROS APLICADOS'; resumen.getCell('A16').fill={type:'pattern',pattern:'solid',fgColor:{argb:celeste}}; resumen.getCell('A16').font={bold:true,color:{argb:azul}}
-  const nombreEscuela=reporte.value.catalogos.escuelas.find(i=>String(i.id)===String(filtros.value.id_escuela))?.nombre??'Todas'; const nombreEtapa=reporte.value.catalogos.etapas.find(i=>i.codigo===filtros.value.etapa)?.nombre??'Todas'
-  resumen.addRows([['Escuela',nombreEscuela,'','Situación',filtros.value.situacion||'Todas'],['Etapa',nombreEtapa,'','Periodo',`${filtros.value.desde||'Inicio'} al ${filtros.value.hasta||'Actualidad'}`]])
+  const nombreEscuela=datosReporte.catalogos.escuelas.find(i=>String(i.id)===String(seleccion.id_escuela))?.nombre??'Todas'; const nombreEtapa=datosReporte.catalogos.etapas.find(i=>i.codigo===seleccion.etapa)?.nombre??'Todas'
+  resumen.addRows([['Escuela',nombreEscuela,'','Situación',seleccion.situacion||'Todas'],['Etapa',nombreEtapa,'','Periodo',`${seleccion.desde||'Inicio'} al ${seleccion.hasta||'Actualidad'}`]])
   resumen.getRows(17,2)?.forEach(f=>f.eachCell(c=>{c.border=borde;c.alignment={vertical:'middle'};if(typeof c.value==='string'&&['Escuela','Situación','Etapa','Periodo'].includes(c.value))c.font={bold:true,color:{argb:azul}}}))
 
-  const detalle=libro.addWorksheet('Detalle de expedientes',{views:[{state:'frozen',ySplit:4}],properties:{tabColor:{argb:turquesa}}}); detalle.columns=[{width:22},{width:38},{width:28},{width:34},{width:30},{width:14},{width:20}]
-  titulo(detalle,'DETALLE DE EXPEDIENTES','Relación completa de expedientes incluidos en el análisis',7); detalle.addRow([]); detalle.addRow(['Expediente','Tesista','Escuela','Etapa','Estado','Situación','Fecha de registro']); cabecera(detalle.getRow(4))
-  reporte.value.expedientes.forEach(f=>{ const row=detalle.addRow([f.expediente,f.tesista,f.escuela,f.etapa,f.estado,f.situacion,f.fecha?new Date(f.fecha):'']); if(f.fecha)row.getCell(7).numFmt='dd/mm/yyyy'; const sit=row.getCell(6); sit.font={bold:true,color:{argb:f.situacion==='Activo'?'047857':'475569'}}; sit.fill={type:'pattern',pattern:'solid',fgColor:{argb:f.situacion==='Activo'?'D1FAE5':'E2E8F0'}} })
-  rayar(detalle,5,detalle.rowCount,7); detalle.autoFilter={from:'A4',to:'G4'}
+  const detalle=libro.addWorksheet('Tesistas y proyectos',{views:[{state:'frozen',ySplit:4}],properties:{tabColor:{argb:turquesa}}}); detalle.columns=[{width:22},{width:38},{width:38},{width:70},{width:28},{width:34},{width:30},{width:14},{width:20}]
+  titulo(detalle,'TESISTAS Y PROYECTOS DE INVESTIGACIÓN','Relación completa de expedientes incluidos en el análisis',9); detalle.addRow([]); detalle.addRow(['Expediente','Tesista 1','Tesista 2','Título del proyecto','Escuela','Etapa','Estado','Situación','Fecha de registro']); cabecera(detalle.getRow(4))
+  datosReporte.expedientes.forEach(f=>{ const row=detalle.addRow([f.expediente,f.tesista,f.co_tesista??'Sin segundo tesista',f.proyecto??'Sin proyecto registrado',f.escuela,f.etapa,f.estado,f.situacion,f.fecha?new Date(f.fecha):'']); if(f.fecha)row.getCell(9).numFmt='dd/mm/yyyy'; const sit=row.getCell(8); sit.font={bold:true,color:{argb:f.situacion==='Activo'?'047857':'475569'}}; sit.fill={type:'pattern',pattern:'solid',fgColor:{argb:f.situacion==='Activo'?'D1FAE5':'E2E8F0'}} })
+  rayar(detalle,5,detalle.rowCount,9); detalle.autoFilter={from:'A4',to:'I4'}
+  datosReporte.expedientes.forEach((f,i)=>{ detalle.getRow(i+5).height=Math.min(409,Math.max(46,Math.ceil((f.proyecto?.length??0)/65)*16,Math.ceil(f.tesista.length/34)*16,Math.ceil((f.co_tesista?.length??0)/34)*16)) })
 
   const distribucion=(nombre:string,tituloHoja:string,datos:Item[],color:string)=>{ const h=libro.addWorksheet(nombre,{views:[{state:'frozen',ySplit:4}],properties:{tabColor:{argb:color}}}); h.columns=[{width:8},{width:48},{width:18},{width:22}]; titulo(h,tituloHoja,'Distribución calculada con los filtros seleccionados',4); h.addRow([]); h.addRow(['N.°','Categoría','Expedientes','Participación']); cabecera(h.getRow(4),color); const total=Math.max(1,datos.reduce((s,i)=>s+i.total,0)); datos.forEach((i,n)=>{const r=h.addRow([n+1,i.nombre,i.total,i.total/total]);r.getCell(4).numFmt='0.0%'}); rayar(h,5,h.rowCount,4); h.autoFilter={from:'A4',to:'D4'}; return h }
-  distribucion('Por escuela','EXPEDIENTES POR ESCUELA',reporte.value.distribuciones.escuelas,turquesa)
-  distribucion('Por etapa','EXPEDIENTES POR ETAPA',etapasVisibles.value,'284A91')
-  distribucion('Por estado','ESTADOS DE LOS EXPEDIENTES',reporte.value.distribuciones.estados,naranja)
+  distribucion('Por escuela','EXPEDIENTES POR ESCUELA',datosReporte.distribuciones.escuelas,turquesa)
+  distribucion('Por etapa','EXPEDIENTES POR ETAPA',datosEtapas,'284A91')
+  distribucion('Por estado','ESTADOS DE LOS EXPEDIENTES',datosReporte.distribuciones.estados,naranja)
 
   const buffer=await libro.xlsx.writeBuffer(); const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}); const url=URL.createObjectURL(blob); const enlace=document.createElement('a'); enlace.href=url; enlace.download=`reporte-ejecutivo-decanatura-${new Date().toISOString().slice(0,10)}.xlsx`; enlace.click(); URL.revokeObjectURL(url)
+  } catch { error.value = 'No se pudo generar el Excel. Actualice el reporte e intente nuevamente.' }
+  finally { exportando.value = false }
 }
 onMounted(cargar)
 </script>
@@ -94,8 +117,8 @@ onMounted(cargar)
 <template>
 <section class="mx-auto max-w-[1600px] space-y-5 pb-8">
   <header class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-    <div><p class="text-sm font-bold uppercase tracking-wider text-secondary">Inteligencia institucional</p><h1 class="mt-1 text-3xl font-bold text-primary">Dashboard analítico</h1><p class="mt-1 text-on-surface-variant">Panorama en tiempo real para la toma de decisiones.</p></div>
-    <div class="flex gap-2"><button class="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 font-bold text-primary shadow-sm hover:bg-surface-container-low" @click="cargar"><span class="material-symbols-outlined" :class="{'animate-spin':cargando}">refresh</span>Actualizar</button><button :disabled="cargando" class="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 font-bold text-white shadow-md disabled:opacity-50" @click="exportar"><span class="material-symbols-outlined">download</span>Exportar Excel</button></div>
+    <div><p class="text-sm font-bold uppercase tracking-wider text-secondary">Inteligencia institucional</p><h1 class="mt-1 text-3xl font-bold text-primary">Reportes de Decanatura</h1><p class="mt-1 text-on-surface-variant">Indicadores y relación de tesistas y proyectos para la acreditación.</p></div>
+    <div class="flex gap-2"><button class="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 font-bold text-primary shadow-sm hover:bg-surface-container-low" @click="cargar"><span class="material-symbols-outlined" :class="{'animate-spin':cargando}">refresh</span>Actualizar</button><button :disabled="cargando || exportando || !!error || !reporte.expedientes.length" class="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 font-bold text-white shadow-md disabled:opacity-50" @click="exportar"><span class="material-symbols-outlined">download</span>{{ exportando ? 'Generando Excel...' : 'Exportar Excel' }}</button></div>
   </header>
 
   <form class="rounded-2xl border bg-white p-4 shadow-sm" @submit.prevent="cargar">
@@ -137,7 +160,7 @@ onMounted(cargar)
     <article class="panel"><h2>Estados predominantes</h2><p class="mb-5">Principales estados del proceso.</p><div class="space-y-4"><div v-for="(i,j) in estados" :key="i.nombre" class="grid grid-cols-[32px_1fr_auto] items-center gap-3"><span class="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-black" :class="j<3?'bg-primary text-white':'bg-surface-container text-primary'">{{j+1}}</span><div class="min-w-0"><p class="line-clamp-2 text-sm font-semibold leading-tight">{{i.nombre}}</p><div class="mt-1.5 h-1.5 rounded-full bg-surface-container"><div class="h-full rounded-full bg-tertiary" :style="{width:`${i.total*100/totalEstados}%`}"></div></div></div><strong>{{i.total}}</strong></div><p v-if="!estados.length" class="vacio">Sin datos.</p></div></article>
   </div>
 
-  <article class="overflow-hidden rounded-2xl border bg-white shadow-sm"><header class="flex justify-between border-b p-5"><div><h2 class="text-lg font-bold text-primary">Detalle de expedientes</h2><p class="text-sm text-on-surface-variant">{{reporte.expedientes.length}} registros coinciden.</p></div><span class="text-xs font-semibold text-outline">Página {{pagina}} de {{paginas}}</span></header><div class="overflow-x-auto"><table class="w-full min-w-[950px] text-left text-sm"><thead class="bg-surface-container-low text-xs uppercase text-outline"><tr><th>Expediente</th><th>Tesista</th><th>Escuela</th><th>Etapa</th><th>Estado</th><th>Situación</th></tr></thead><tbody class="divide-y"><tr v-for="f in filas" :key="f.expediente" class="hover:bg-surface-container-low/60"><td class="font-bold text-primary">{{f.expediente}}</td><td>{{f.tesista}}</td><td>{{f.escuela}}</td><td>{{f.etapa}}</td><td>{{f.estado}}</td><td><span class="rounded-full px-2.5 py-1 text-xs font-bold" :class="f.situacion==='Activo'?'bg-emerald-100 text-emerald-800':'bg-slate-200 text-slate-700'">{{f.situacion}}</span></td></tr><tr v-if="!filas.length"><td colspan="6" class="p-12 text-center text-outline">No hay resultados.</td></tr></tbody></table></div><footer v-if="paginas>1" class="flex justify-end gap-2 border-t p-4"><button class="paginador" :disabled="pagina===1" @click="pagina--">Anterior</button><button class="paginador" :disabled="pagina===paginas" @click="pagina++">Siguiente</button></footer></article>
+  <article class="overflow-hidden rounded-2xl border bg-white shadow-sm"><header class="flex justify-between border-b p-5"><div><h2 class="text-lg font-bold text-primary">Tesistas y proyectos de investigación</h2><p class="text-sm text-on-surface-variant">{{reporte.expedientes.length}} registros coinciden.</p></div><span class="text-xs font-semibold text-outline">Página {{pagina}} de {{paginas}}</span></header><div class="overflow-x-auto"><table class="w-full min-w-[1300px] text-left text-sm"><thead class="bg-surface-container-low text-xs uppercase text-outline"><tr><th>Expediente</th><th>Tesista 1</th><th>Tesista 2</th><th>Título del proyecto</th><th>Escuela</th><th>Etapa</th><th>Estado</th><th>Situación</th></tr></thead><tbody class="divide-y"><tr v-for="f in filas" :key="f.expediente" class="hover:bg-surface-container-low/60"><td class="font-bold text-primary">{{f.expediente}}</td><td>{{f.tesista}}</td><td>{{f.co_tesista ?? 'Sin segundo tesista'}}</td><td class="min-w-72 max-w-lg whitespace-normal break-words">{{f.proyecto ?? 'Sin proyecto registrado'}}</td><td>{{f.escuela}}</td><td>{{f.etapa}}</td><td>{{f.estado}}</td><td><span class="rounded-full px-2.5 py-1 text-xs font-bold" :class="f.situacion==='Activo'?'bg-emerald-100 text-emerald-800':'bg-slate-200 text-slate-700'">{{f.situacion}}</span></td></tr><tr v-if="!filas.length"><td colspan="8" class="p-12 text-center text-outline">No hay resultados.</td></tr></tbody></table></div><footer v-if="paginas>1" class="flex justify-end gap-2 border-t p-4"><button class="paginador" :disabled="pagina===1" @click="pagina--">Anterior</button><button class="paginador" :disabled="pagina===paginas" @click="pagina++">Siguiente</button></footer></article>
 </section>
 </template>
 

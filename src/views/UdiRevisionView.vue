@@ -1024,6 +1024,12 @@ onMounted(cargarInformacion)
                       >
                     </div>
                     <button
+                      v-if="informe.archivo_word"
+                      type="button"
+                      :aria-label="`Descargar proyecto en Word, versión ${informe.version}`"
+                      @click="descargarDocumento(informe.archivo_word, `proyecto-word-${informe.version}`, `word-${informe.id_informe_proyecto_tesis}`)"
+                    >Word</button>
+                    <button
                       v-if="informe.archivo_adjunto"
                       type="button"
                       :disabled="descargando === `informe-${informe.id_informe_proyecto_tesis}`"

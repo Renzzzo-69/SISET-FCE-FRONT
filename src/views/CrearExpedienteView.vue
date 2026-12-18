@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import type { CandidatoTesista, Expediente } from '@/types/api'
 
 interface CatalogosInforme {
+  codigo_expediente?: string
   areas: Array<{ id_area_investigacion: number; nombre: string }>
   lineas: Array<{ id_linea_investigacion: number; nombre: string }>
   sublineas: Array<{
@@ -31,6 +32,7 @@ const candidatos = ref<CandidatoTesista[]>([])
 const cargandoCandidatos = ref(false)
 const catalogos = ref<CatalogosInforme>({ areas: [], lineas: [], sublineas: [], docentes: [] })
 const cargandoCatalogos = ref(false)
+const codigoExpediente = ref('')
 const creando = ref(false)
 const incluirCoTesista = ref(false)
 const incluirCoasesor = ref(false)
@@ -48,14 +50,14 @@ const errores = computed(() => ({
         camposVisitados[campo] ||
         (campo === 'titulo' && cantidadPalabrasTitulo.value > 20) ||
         (campo === 'solicitud_adjunta' && formulario.solicitud_adjunta !== null) ||
-        (campo === 'proyecto_adjunto' && formulario.proyecto_adjunto !== null),
+        (campo === 'proyecto_adjunto' && formulario.proyecto_adjunto !== null) ||
+        (campo === 'proyecto_word' && formulario.proyecto_word !== null),
     ),
   ),
   ...erroresServidor.value,
 }))
 const confirmaciones = reactive({ normativas: false, documentos: false })
 const formulario = reactive({
-  cod_expediente: '',
   id_co_tesista: null as number | null,
   solicitud_adjunta: null as File | null,
   id_area_investigacion: null as number | null,
@@ -66,12 +68,14 @@ const formulario = reactive({
   titulo: '',
   resumen: '',
   proyecto_adjunto: null as File | null,
+  proyecto_word: null as File | null,
 })
 
 const puedeRegistrar = computed(() => auth.tieneRol('tesista'))
 const alumnoPropio = computed(() => auth.usuario?.alumno ?? null)
 const nombreSolicitud = computed(() => formulario.solicitud_adjunta?.name ?? 'Pendiente')
 const nombreProyecto = computed(() => formulario.proyecto_adjunto?.name ?? 'Pendiente')
+const nombreProyectoWord = computed(() => formulario.proyecto_word?.name ?? 'Pendiente')
 const cantidadPalabrasTitulo = computed(
   () => formulario.titulo.trim().split(/\s+/).filter(Boolean).length,
 )
@@ -171,6 +175,10 @@ function seleccionarProyecto(event: Event) {
   formulario.proyecto_adjunto = input.files?.[0] ?? null
 }
 
+function seleccionarProyectoWord(event: Event) {
+  formulario.proyecto_word = (event.target as HTMLInputElement).files?.[0] ?? null
+}
+
 function actualizarCoTesista() {
   if (incluirCoTesista.value && !candidatos.value.length && !cargandoCandidatos.value) {
     void cargarCandidatos()
@@ -190,11 +198,6 @@ function obtenerErrores() {
   const siguientes: Record<string, string> = {}
   const solicitud = formulario.solicitud_adjunta
   const proyecto = formulario.proyecto_adjunto
-
-  if (!/^[A-Za-z0-9-]{1,50}$/.test(formulario.cod_expediente.trim())) {
-    siguientes.cod_expediente =
-      'Ingrese un código alfanumérico de hasta 50 caracteres; se permiten guiones.'
-  }
 
   if (alumnoPropio.value === null) {
     siguientes.alumno = 'Su cuenta no tiene un perfil Alumno activo para registrar el expediente.'
@@ -264,18 +267,22 @@ function obtenerErrores() {
     siguientes.resumen = 'Ingrese el resumen ejecutivo.'
   }
 
-  if (proyecto === null) {
-    siguientes.proyecto_adjunto = 'Adjunte el proyecto en formato PDF o DOCX.'
-  } else if (
-    !/\.(pdf|docx)$/i.test(proyecto.name) ||
-    ![
-      'application/pdf',
+  for (const [campo, archivo, extension, mime] of [
+    ['proyecto_adjunto', proyecto, 'pdf', 'application/pdf'],
+    [
+      'proyecto_word',
+      formulario.proyecto_word,
+      'docx',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ].includes(proyecto.type)
-  ) {
-    siguientes.proyecto_adjunto = 'El proyecto debe ser un archivo PDF o DOCX.'
-  } else if (proyecto.size > 30 * 1024 * 1024) {
-    siguientes.proyecto_adjunto = 'El proyecto no puede superar 30 MiB.'
+    ],
+  ] as const) {
+    if (archivo === null) {
+      siguientes[campo] = `Adjunte el proyecto en formato ${extension.toUpperCase()}.`
+    } else if (!archivo.name.toLowerCase().endsWith(`.${extension}`) || archivo.type !== mime) {
+      siguientes[campo] = `El proyecto debe ser un archivo ${extension.toUpperCase()}.`
+    } else if (archivo.size > 30 * 1024 * 1024) {
+      siguientes[campo] = 'El proyecto no puede superar 30 MiB por archivo.'
+    }
   }
 
   if (!confirmaciones.normativas || !confirmaciones.documentos) {
@@ -317,8 +324,11 @@ async function cargarCatalogos() {
   mensajeCatalogos.value = ''
 
   try {
-    const { data } = await api.get<CatalogosInforme>('/informes-tesis/catalogos')
+    const { data } = await api.get<CatalogosInforme>('/informes-tesis/catalogos', {
+      params: { inscripcion: 1 },
+    })
     catalogos.value = data
+    codigoExpediente.value = data.codigo_expediente ?? ''
   } catch (error) {
     mensajeCatalogos.value = mensajeDesdeError(error, 'consultar los catálogos académicos')
   } finally {
@@ -333,12 +343,17 @@ async function registrarExpediente() {
   const solicitud = formulario.solicitud_adjunta
   const proyecto = formulario.proyecto_adjunto
 
-  if (!validarFormulario() || alumno === null || solicitud === null || proyecto === null) {
+  if (
+    !validarFormulario() ||
+    alumno === null ||
+    solicitud === null ||
+    proyecto === null ||
+    formulario.proyecto_word === null
+  ) {
     return
   }
 
   const datos = new FormData()
-  datos.append('cod_expediente', formulario.cod_expediente.trim())
   datos.append('id_tesista', String(alumno.id_alumno))
   datos.append('solicitud_adjunta', solicitud)
   datos.append('id_area_investigacion', String(formulario.id_area_investigacion))
@@ -348,6 +363,7 @@ async function registrarExpediente() {
   datos.append('titulo', formulario.titulo.trim())
   datos.append('resumen', formulario.resumen.trim())
   datos.append('proyecto_adjunto', proyecto)
+  datos.append('proyecto_word', formulario.proyecto_word)
   datos.append('declaro_normativas', '1')
   datos.append('declaro_documentos_fieles', '1')
 
@@ -457,20 +473,17 @@ onMounted(() => {
               </label>
 
               <label class="field field-span">
-                <span>N.º de expediente <b aria-hidden="true">*</b></span>
+                <span>N.º de expediente</span>
                 <input
-                  v-model.trim="formulario.cod_expediente"
-                  name="cod_expediente"
-                  :aria-invalid="Boolean(errores.cod_expediente)"
                   type="text"
-                  maxlength="50"
-                  pattern="[A-Za-z0-9\-]+"
-                  autocomplete="off"
-                  required
+                  :value="codigoExpediente"
+                  :placeholder="cargandoCatalogos ? 'Consultando número…' : 'No disponible'"
+                  aria-describedby="numero-expediente-help"
+                  readonly
                 />
-                <small v-if="errores.cod_expediente" class="field-error">{{
-                  errores.cod_expediente
-                }}</small>
+                <small id="numero-expediente-help" class="hint">
+                  Se confirma al registrar; puede cambiar si otro tesista registra antes.
+                </small>
               </label>
 
               <small v-if="errores.alumno" class="field-error field-span">{{
@@ -577,6 +590,9 @@ onMounted(() => {
                 <small v-if="errores.id_linea_investigacion" class="field-error">{{
                   errores.id_linea_investigacion
                 }}</small>
+                <small v-if="!cargandoCatalogos && !mensajeCatalogos && !catalogos.lineas.length">
+                  No hay líneas de investigación asignadas a su escuela. Comuníquese con UDI.
+                </small>
               </label>
 
               <label class="field">
@@ -720,7 +736,7 @@ onMounted(() => {
               <div class="document-item" :class="{ 'has-error': errores.proyecto_adjunto }">
                 <span class="material-symbols-outlined" aria-hidden="true">task</span>
                 <div class="document-copy">
-                  <strong>Proyecto de tesis</strong>
+                  <strong>Proyecto de tesis · PDF</strong>
                   <span
                     :class="
                       formulario.proyecto_adjunto ? 'document-status is-loaded' : 'document-status'
@@ -729,21 +745,52 @@ onMounted(() => {
                   >
                   <small v-if="formulario.proyecto_adjunto">{{ nombreProyecto }}</small>
                 </div>
-                <label class="icon-button" title="Adjuntar proyecto">
+                <label class="icon-button" title="Adjuntar proyecto en PDF">
                   <span class="material-symbols-outlined" aria-hidden="true">upload</span
-                  ><span class="sr-only">Adjuntar proyecto</span>
+                  ><span class="sr-only">Adjuntar proyecto en PDF</span>
                   <input
                     type="file"
-                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    accept=".pdf,application/pdf"
                     name="proyecto_adjunto"
                     :aria-invalid="Boolean(errores.proyecto_adjunto)"
                     @change="seleccionarProyecto"
                   />
                 </label>
               </div>
-              <small class="document-hint">PDF o DOCX, con un tamaño máximo de 30 MiB.</small>
+              <small class="document-hint"
+                >PDF obligatorio, máximo 30 MiB. Adjunte la misma versión en Word.</small
+              >
               <small v-if="errores.proyecto_adjunto" class="field-error">{{
                 errores.proyecto_adjunto
+              }}</small>
+
+              <div class="document-item" :class="{ 'has-error': errores.proyecto_word }">
+                <span class="material-symbols-outlined" aria-hidden="true">task</span>
+                <div class="document-copy">
+                  <strong>Proyecto de tesis · Word</strong>
+                  <span
+                    :class="
+                      formulario.proyecto_word ? 'document-status is-loaded' : 'document-status'
+                    "
+                    >{{ formulario.proyecto_word ? 'Cargado' : 'Pendiente' }}</span
+                  >
+                  <small v-if="formulario.proyecto_word">{{ nombreProyectoWord }}</small>
+                </div>
+                <label class="icon-button" title="Adjuntar proyecto en Word">
+                  <span class="material-symbols-outlined" aria-hidden="true">upload</span
+                  ><span class="sr-only">Adjuntar proyecto en Word</span>
+                  <input
+                    type="file"
+                    accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    name="proyecto_word"
+                    :aria-invalid="Boolean(errores.proyecto_word)"
+                    @change="seleccionarProyectoWord"
+                  />
+                </label>
+              </div>
+              <small class="document-hint">Word (.docx) obligatorio, máximo 30 MiB.</small>
+              <small v-if="errores.proyecto_word" class="field-error">{{
+                errores.proyecto_word
               }}</small>
             </div>
           </article>

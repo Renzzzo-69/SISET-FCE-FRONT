@@ -231,6 +231,8 @@ const router = createRouter({
           component: RevisionInicialExpediente,
         },
         { path: 'asignacion', name: 'decanatura-asignacion', component: AsignacionJurados },
+        { path: 'plazos', name: 'decanatura-plazos', component: () => import('@/views/decanatura/PlazosView.vue') },
+        { path: 'calendario-laboral', name: 'decanatura-calendario-laboral', component: () => import('@/views/CalendarioLaboralView.vue') },
         {
           path: 'asignacion/:id(\\d+)',
           name: 'decanatura-asignacion-individual',

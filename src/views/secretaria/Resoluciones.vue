@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import api, { verDocumentoPrivado } from '@/services/api'
+import CartaAprobacionProyecto from '@/components/CartaAprobacionProyecto.vue'
+import type { CartaAprobacionProyectoDatos } from '@/types/api'
 
 type Resolucion = {
   id: number
@@ -18,6 +20,7 @@ type Respuesta = {
   metricas: { total: number; emitidas_mes: number; vigentes: number }
   resoluciones: Resolucion[]
 }
+type CartaPendiente = { id_expediente: number; codigo: string; titulo: string; tesistas: string; carta: CartaAprobacionProyectoDatos }
 const router = useRouter()
 const cargando = ref(true)
 const error = ref('')
@@ -27,6 +30,8 @@ const paginaActual = ref(1)
 const filasPorPagina = 15
 const metricas = ref({ total: 0, emitidas_mes: 0, vigentes: 0 })
 const resoluciones = ref<Resolucion[]>([])
+const cartasPendientes = ref<CartaPendiente[]>([])
+const errorCartas = ref('')
 const filtradas = computed(() => {
   const texto = busqueda.value.trim().toLocaleLowerCase('es')
   return resoluciones.value.filter(
@@ -75,10 +80,24 @@ async function visualizar(resolucion: Resolucion) {
 async function cargar() {
   cargando.value = true
   error.value = ''
+  errorCartas.value = ''
   try {
-    const { data } = await api.get<Respuesta>('/secretaria/resoluciones')
-    metricas.value = data.metricas
-    resoluciones.value = data.resoluciones
+    const [resumen, cartas] = await Promise.allSettled([
+      api.get<Respuesta>('/secretaria/resoluciones'),
+      api.get<{ data: CartaPendiente[] }>('/secretaria/resoluciones/cartas-aprobacion'),
+    ])
+    if (resumen.status === 'fulfilled') {
+      metricas.value = resumen.value.data.metricas
+      resoluciones.value = resumen.value.data.resoluciones
+    } else {
+      error.value = 'No se pudieron cargar las resoluciones.'
+    }
+    if (cartas.status === 'fulfilled') {
+      cartasPendientes.value = cartas.value.data.data
+    } else {
+      cartasPendientes.value = []
+      errorCartas.value = 'No se pudieron consultar las cartas de aprobación pendientes.'
+    }
   } catch (e: any) {
     error.value = e.response?.data?.message ?? 'No se pudieron cargar las resoluciones.'
   } finally {
@@ -122,6 +141,24 @@ onMounted(cargar)
         <h3 class="text-3xl font-bold text-primary mt-1">{{ metricas.emitidas_mes }}</h3>
       </div>
     </div>
+    <section class="mb-8" aria-labelledby="cartas-pendientes-titulo">
+      <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div><h3 id="cartas-pendientes-titulo" class="text-lg font-bold text-primary">Cartas de aprobación recibidas</h3><p class="mt-1 text-sm text-on-surface-variant">Proyectos remitidos por el presidente del jurado, pendientes de resolución.</p></div>
+        <span v-if="!cargando && !errorCartas" class="rounded-full bg-primary-fixed px-3 py-1 text-sm font-bold text-primary">{{ cartasPendientes.length }} pendientes</span>
+      </header>
+      <p v-if="cargando" role="status" class="rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-6 text-on-surface-variant">Cargando cartas de aprobación…</p>
+      <p v-else-if="errorCartas" role="alert" class="rounded-xl bg-error-container p-4 text-error">{{ errorCartas }} <button type="button" class="font-bold underline" @click="cargar">Reintentar</button></p>
+      <p v-else-if="!cartasPendientes.length" class="rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-6 text-on-surface-variant">No hay cartas de aprobación pendientes de resolución.</p>
+      <div v-else class="grid gap-5 xl:grid-cols-2">
+        <article v-for="pendiente in cartasPendientes" :key="pendiente.id_expediente" class="rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-4 sm:p-5">
+          <p class="text-xs font-bold text-primary">{{ pendiente.codigo }}</p>
+          <h4 class="mt-1 break-words font-bold text-primary">{{ pendiente.titulo }}</h4>
+          <p class="mb-4 mt-1 text-sm text-on-surface-variant">{{ pendiente.tesistas }}</p>
+          <CartaAprobacionProyecto :carta="pendiente.carta" :codigo="pendiente.codigo" />
+          <button type="button" class="mt-4 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white" @click="router.push({ name: 'secretaria-subir-resolucion', query: { tipo: 'aprobacion_proyecto', expediente: pendiente.id_expediente } })">Registrar resolución de aprobación</button>
+        </article>
+      </div>
+    </section>
     <div class="flex flex-col md:flex-row gap-4 items-center justify-between mb-8">
       <div class="relative w-full md:w-1/2 group">
         <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">search</span

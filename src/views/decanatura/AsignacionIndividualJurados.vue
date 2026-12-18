@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import api, { verDocumentoPrivado } from '@/services/api'
+import { condicionesDocentes, categoriasDocentes, etiquetaClasificacion, coincideClasificacion, avisoCategoriaPresidente } from '@/utils/clasificacionDocentes'
 
 type Expediente = {
   id: number
@@ -27,6 +28,8 @@ type Docente = {
   area: string
   carga: number
   estado_carga: 'Asesor' | 'Disponible' | 'Moderado' | 'Sobrecargado'
+  condicion_laboral?: string | null
+  categoria_docente?: string | null
   no_seleccionable: boolean
 }
 type Catalogo = { id: number; nombre: string }
@@ -67,6 +70,8 @@ const areas = ref<Catalogo[]>([])
 const busqueda = ref('')
 const escuelaSeleccionada = ref<number | ''>('')
 const areaSeleccionada = ref<number | ''>('')
+const condicionSeleccionada = ref('')
+const categoriaSeleccionada = ref('')
 const seleccionados = ref<Record<number, string>>({})
 const propuesta = ref<Propuesta | null>(null)
 const propuestaOriginal = ref<Record<number, string>>({})
@@ -79,7 +84,9 @@ const docentesFiltrados = computed(() => {
     const coincideEscuela =
       escuelaSeleccionada.value === '' || docente.id_escuela === escuelaSeleccionada.value
     const coincideArea = areaSeleccionada.value === '' || docente.id_area === areaSeleccionada.value
-    return coincideNombre && coincideEscuela && coincideArea
+    return coincideNombre && coincideEscuela && coincideArea &&
+      coincideClasificacion(docente.condicion_laboral, condicionSeleccionada.value) &&
+      coincideClasificacion(docente.categoria_docente, categoriaSeleccionada.value)
   })
 })
 
@@ -91,6 +98,11 @@ const esDerivacionSecretaria = computed(
   () => contexto.value?.estado_codigo === 'derivado_decanatura',
 )
 const esDesignacionFinal = computed(() => contexto.value?.estado_codigo === 'jurados_designados')
+
+const avisoPresidente = computed(() => {
+  const presidente = docentesSeleccionados.value.find((docente) => seleccionados.value[docente.id] === 'Presidente')
+  return presidente ? avisoCategoriaPresidente(presidente.categoria_docente) : ''
+})
 
 async function cargarDatos(id?: number | null) {
   cargando.value = true
@@ -443,8 +455,16 @@ onMounted(() => {
             <option v-for="area in areas" :key="area.id" :value="area.id">{{ area.nombre }}</option>
           </select>
         </div>
+        <label class="font-label-md text-label-md text-on-surface-variant">Condición laboral
+          <select v-model="condicionSeleccionada" class="mt-1 w-full px-3 py-2 bg-white border border-outline-variant rounded-lg"><option value="">Todas</option><option v-for="(nombre, valor) in condicionesDocentes" :key="valor" :value="valor">{{ nombre }}</option><option value="sin_registrar">Sin registrar</option></select>
+        </label>
+        <label class="font-label-md text-label-md text-on-surface-variant">Categoría docente
+          <select v-model="categoriaSeleccionada" class="mt-1 w-full px-3 py-2 bg-white border border-outline-variant rounded-lg"><option value="">Todas</option><option v-for="(nombre, valor) in categoriasDocentes" :key="valor" :value="valor">{{ nombre }}</option><option value="sin_registrar">Sin registrar</option></select>
+        </label>
       </div>
     </div>
+
+    <p v-if="avisoPresidente" role="status" class="mb-4 rounded-xl border border-tertiary/40 bg-tertiary-container p-4 text-on-tertiary-container">{{ avisoPresidente }}</p>
 
     <div
       class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem] 2xl:grid-cols-[minmax(0,1fr)_20rem]"
@@ -489,7 +509,9 @@ onMounted(() => {
                 <p class="font-bold leading-snug text-on-surface">{{ docente.nombre }}</p>
                 <p class="mt-1 text-xs leading-relaxed text-on-surface-variant">
                   {{ docente.escuela }} · {{ docente.area }}
+                </p><p class="text-xs text-on-surface-variant">{{ etiquetaClasificacion(docente.condicion_laboral) }} · {{ etiquetaClasificacion(docente.categoria_docente) }}
                 </p>
+                <span v-if="docente.categoria_docente === 'principal'" class="mt-1 inline-block rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">Principal · sugerido para presidir</span>
               </div>
             </div>
 

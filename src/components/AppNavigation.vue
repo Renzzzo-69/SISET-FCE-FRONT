@@ -68,6 +68,8 @@ const menus: Record<RolNavegacion, Grupo[]> = {
     { etiqueta: 'Principal', icono: 'dashboard', ruta: 'decanatura', activo: ['decanatura-dev'] },
     { etiqueta: 'Formatos Oficiales', icono: 'description', ruta: 'decanatura-documentos', activo: ['decanatura-formatos-nuevo'] },
     { etiqueta: 'Asignación de Jurados', icono: 'assignment_ind', ruta: 'decanatura-asignacion', activo: ['decanatura-asignacion-individual'] },
+    { etiqueta: 'Plazos', icono: 'timer', ruta: 'decanatura-plazos', activo: ['decanatura-calendario-laboral'] },
+    { etiqueta: 'Reportes', icono: 'bar_chart', ruta: 'decanatura-reportes' },
     { etiqueta: 'Configuración', icono: 'settings', ruta: 'decanatura-configuracion' },
   ],
 }
