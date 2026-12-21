@@ -49,6 +49,15 @@ async function cerrarSesion() {
       </router-link>
       <router-link
         class="flex items-center gap-3 rounded-xl px-4 py-3 text-on-primary-container transition-all duration-200 hover:bg-white/10 hover:text-white"
+        :to="{ name: 'decanatura-plazos' }"
+        active-class="!bg-white/15 !text-white font-bold shadow-sm"
+        :class="{ '!bg-white/15 !text-white font-bold shadow-sm': $route.name === 'decanatura-calendario-laboral' }"
+      >
+        <span class="material-symbols-outlined">timer</span>
+        <span class="font-label-md text-label-md">Plazos</span>
+      </router-link>
+      <router-link
+        class="flex items-center gap-3 rounded-xl px-4 py-3 text-on-primary-container transition-all duration-200 hover:bg-white/10 hover:text-white"
         :to="{ name: 'decanatura-reportes' }"
         active-class="!bg-white/15 !text-white font-bold shadow-sm"
       >

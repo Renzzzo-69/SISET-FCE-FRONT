@@ -4,6 +4,16 @@ import { parse } from '@vue/compiler-sfc'
 import { computed, ref, watch, nextTick } from 'vue'
 import ts from 'typescript'
 
+// Comprueba el menú que realmente monta la ruta de Decanatura.
+const router = readFileSync(new URL('../src/router/index.ts', import.meta.url), 'utf8')
+const layout = readFileSync(new URL('../src/layouts/DecanaturaLayout.vue', import.meta.url), 'utf8')
+const sidebar = readFileSync(new URL('../src/components/DecanaturaSidebar.vue', import.meta.url), 'utf8')
+assert.match(router, /path: '\/decanatura',[\s\S]*?component: DecanaturaLayout/)
+assert.match(layout, /import DecanaturaSidebar from '@\/components\/DecanaturaSidebar.vue'/)
+assert.match(layout, /SecretariaSidebar : DecanaturaSidebar/)
+assert.match(sidebar, /:to="\{ name: 'decanatura-plazos' \}"/)
+assert.match(router, /name: 'decanatura-plazos', component: \(\) => import\('@\/views\/decanatura\/PlazosView.vue'\)/)
+
 function cargarVista(ruta, dependencias, exponer) {
   const { descriptor } = parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'))
   const codigo = ts.transpileModule(descriptor.scriptSetup.content, {
